@@ -37,6 +37,30 @@ export const POTION_INGREDIENTS = [
     color: '#b479f2',
     description: 'Purple sugar that twinkles on the spoon.',
   },
+  {
+    id: 'sunbeam-honey',
+    name: 'Sunbeam Honey',
+    color: '#ff9f3f',
+    description: 'A warm golden drop that makes the cauldron glow.',
+  },
+  {
+    id: 'bubble-root',
+    name: 'Bubble Root',
+    color: '#4fb7e8',
+    description: 'A knobby root that sends round bubbles racing upward.',
+  },
+  {
+    id: 'velvet-moss',
+    name: 'Velvet Moss',
+    color: '#2f8f7d',
+    description: 'A soft green tuft that makes every swirl look extra smooth.',
+  },
+  {
+    id: 'pepper-pearl',
+    name: 'Pepper Pearl',
+    color: '#f26f4f',
+    description: 'A tiny orange pearl that adds a silly sneezy sparkle.',
+  },
 ];
 
 const potionSystemPrompt = [

@@ -208,7 +208,8 @@ input:focus {
   background: var(--night);
 }
 
-.primary-action:disabled {
+.primary-action:disabled,
+.secondary-action:disabled {
   cursor: wait;
   opacity: 0.72;
 }
@@ -519,6 +520,11 @@ input:focus {
   grid-template-columns: minmax(120px, 180px) minmax(150px, 220px);
 }
 
+.potion-actions {
+  grid-template-columns: repeat(2, minmax(130px, 1fr));
+  justify-content: stretch;
+}
+
 .adventure-setup-form {
   margin-top: 18px;
 }
@@ -660,6 +666,15 @@ input:focus {
   background: #fffdf9;
   border: 1px solid var(--line);
   border-radius: 8px;
+}
+
+.companion-copy {
+  margin: 0;
+  min-height: 3.2rem;
+  color: var(--muted);
+  font-size: 0.96rem;
+  font-weight: 750;
+  line-height: 1.35;
 }
 
 .constellation-view {

@@ -27,6 +27,8 @@ To start it as a background process with output written to `logs/games-at-home.l
 npm run start:bg
 ```
 
+The background starter checks for missing runtime npm packages and runs `npm install` before launch if needed.
+
 ## Accounts
 
 If there are no local accounts yet, the first registered account becomes the `admin`. Every later registration becomes a `user`.
@@ -43,6 +45,6 @@ Mystery Object asks the model to choose a familiar secret object, then keeps tha
 
 Text Adventure lets players choose a kid-friendly theme, name an adventurer, pick what kind of character they are, and guide a short interactive story through two choices at a time.
 
-Potion Lab uses Three.js for an animated cauldron. Players choose 2 or 3 whimsical ingredients, then the model invents a short kid-friendly potion name, pretend effect, and reveal.
+Potion Lab uses Three.js for an animated cauldron and frog companion. Players choose or randomize 2 or 3 whimsical ingredients, then the model invents a short kid-friendly potion name, pretend effect, and reveal. After mixing, players can test the potion and watch the frog react.
 
 Constellation Stories uses Three.js for an interactive night sky. Players connect 3 to 7 stars, choose a broad kid-friendly theme, and the model turns the shape into a short constellation story.

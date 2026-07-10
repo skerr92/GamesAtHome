@@ -56,6 +56,8 @@ To run GamesAtHome as a background process and write output to a logfile:
 npm run start:bg
 ```
 
+If the Three.js runtime package is missing, the background starter runs `npm install` before launching the app.
+
 By default this writes to:
 
 ```text
@@ -117,10 +119,11 @@ Text Adventure uses the configured model as a story guide:
 
 Potion Lab uses the configured model as a playful potion namer:
 
-- Players choose 2 or 3 ingredients from the lab shelf.
-- The browser renders an animated Three.js cauldron locally.
+- Players choose 2 or 3 ingredients from an expanded lab shelf or randomize a selection.
+- The browser renders an animated Three.js cauldron and frog companion locally.
 - The backend validates the selected ingredient ids, then asks the model for a short kid-friendly potion name, pretend effect, and reveal.
 - Code normalizes the response and blends ingredient colors so the cauldron always has a usable potion color.
+- After mixing, players can test the potion and watch the frog react based on the ingredient combination.
 
 Constellation Stories uses the configured model as a sky storyteller:
 

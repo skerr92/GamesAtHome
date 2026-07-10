@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,8 @@ const contentTypes = {
 };
 
 const config = await loadLocalConfig({ rootDir });
-const authStore = new AuthStore();
+await verifyRuntimeDependencies();
+const authStore = new AuthStore({ filePath: path.join(rootDir, 'data', 'accounts.local.json') });
 const llmClient = new OllamaClient({ endpoint: config.llmEndpoint, modelName: config.modelName });
 const mysteryStore = createMysteryStore();
 const adventureStore = createAdventureStore();
@@ -67,6 +68,19 @@ const server = createServer(async (req, res) => {
 server.listen(config.port, () => {
   console.log(`GamesAtHome is running at http://localhost:${config.port}`);
 });
+
+async function verifyRuntimeDependencies() {
+  try {
+    await access(path.join(threeBuildDir, 'three.module.js'));
+    await access(path.join(threeBuildDir, 'three.core.js'));
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new Error('Missing npm dependencies. Run `npm install` before starting GamesAtHome.');
+    }
+
+    throw error;
+  }
+}
 
 async function routeApi(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/status') {

@@ -11,6 +11,7 @@ import {
 test('normalizeIngredientSelection accepts 2 or 3 known ingredients', () => {
   const selected = normalizeIngredientSelection(['moonberry', 'cloudmint', 'moonberry']);
 
+  assert.ok(POTION_INGREDIENTS.length >= 10);
   assert.equal(selected.length, 2);
   assert.equal(selected[0].name, 'Moonberry');
   assert.equal(selected[1].name, 'Cloudmint');

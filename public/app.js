@@ -90,7 +90,10 @@ const potionCounter = document.querySelector('#potion-counter');
 const potionCanvas = document.querySelector('#potion-canvas');
 const ingredientGrid = document.querySelector('#ingredient-grid');
 const potionResult = document.querySelector('#potion-result');
+const potionCompanionStatus = document.querySelector('#potion-companion-status');
 const potionHomeButton = document.querySelector('#potion-home-button');
+const potionRandomButton = document.querySelector('#potion-random-button');
+const potionTestButton = document.querySelector('#potion-test-button');
 const potionMixButton = document.querySelector('#potion-mix-button');
 const constellationView = document.querySelector('#constellation-view');
 const constellationCounter = document.querySelector('#constellation-counter');
@@ -173,6 +176,8 @@ adventureChoices.addEventListener('click', (event) => {
 adventureHomeButton.addEventListener('click', showHomeFromGame);
 adventureNewButton.addEventListener('click', showAdventureSetup);
 potionHomeButton.addEventListener('click', showHomeFromGame);
+potionRandomButton.addEventListener('click', randomizePotionIngredients);
+potionTestButton.addEventListener('click', testPotion);
 potionMixButton.addEventListener('click', mixPotion);
 ingredientGrid.addEventListener('click', (event) => {
   const button = event.target.closest('[data-ingredient-id]');
@@ -564,8 +569,13 @@ async function showPotionLab() {
     ingredients: [],
     selectedIds: new Set(),
     result: null,
+    reaction: null,
     scene: state.potion?.scene ?? null,
   };
+  if (state.potion.scene) {
+    state.potion.scene.reaction = null;
+    state.potion.scene.reactionUntil = 0;
+  }
   homePanel.hidden = true;
   gamePanel.hidden = false;
   loadingView.hidden = true;
@@ -579,7 +589,9 @@ async function showPotionLab() {
   constellationView.hidden = true;
   gameError.hidden = true;
   potionResult.textContent = 'Loading the ingredient shelf...';
+  potionCompanionStatus.textContent = 'The lab frog is waiting patiently.';
   potionMixButton.disabled = true;
+  potionTestButton.disabled = true;
 
   try {
     const { ingredients } = await api('/api/games/potion-lab/ingredients');
@@ -596,6 +608,7 @@ function renderPotionLab() {
   const selectedCount = state.potion.selectedIds.size;
   potionCounter.textContent = `${selectedCount} / ${MAX_POTION_INGREDIENTS}`;
   potionMixButton.disabled = selectedCount < 2;
+  potionTestButton.disabled = !state.potion.result;
   ingredientGrid.replaceChildren(
     ...state.potion.ingredients.map((ingredient) => {
       const button = document.createElement('button');
@@ -613,12 +626,16 @@ function renderPotionLab() {
 
   if (state.potion.result) {
     potionResult.textContent = `${state.potion.result.name}: ${state.potion.result.description} Effect: ${state.potion.result.effect}`;
+    if (!state.potion.reaction) {
+      potionCompanionStatus.textContent = 'The lab frog is ready for a tiny test.';
+    }
     return;
   }
 
   potionResult.textContent = selectedCount < 2
     ? 'Pick at least two ingredients from the shelf.'
     : 'Ready to mix.';
+  potionCompanionStatus.textContent = 'The lab frog is watching the cauldron.';
 }
 
 function togglePotionIngredient(ingredientId) {
@@ -627,6 +644,7 @@ function togglePotionIngredient(ingredientId) {
   }
 
   state.potion.result = null;
+  state.potion.reaction = null;
   if (state.potion.selectedIds.has(ingredientId)) {
     state.potion.selectedIds.delete(ingredientId);
   } else if (state.potion.selectedIds.size < MAX_POTION_INGREDIENTS) {
@@ -637,13 +655,29 @@ function togglePotionIngredient(ingredientId) {
   updatePotionScene();
 }
 
+function randomizePotionIngredients() {
+  if (!state.potion?.ingredients.length) {
+    return;
+  }
+
+  const shuffled = [...state.potion.ingredients].sort(() => Math.random() - 0.5);
+  const count = Math.random() > 0.35 ? MAX_POTION_INGREDIENTS : 2;
+  state.potion.selectedIds = new Set(shuffled.slice(0, count).map((ingredient) => ingredient.id));
+  state.potion.result = null;
+  state.potion.reaction = null;
+  renderPotionLab();
+  updatePotionScene();
+}
+
 async function mixPotion() {
   if (!state.potion || state.potion.selectedIds.size < 2) {
     return;
   }
 
   potionMixButton.disabled = true;
+  potionTestButton.disabled = true;
   potionResult.textContent = 'Mixing...';
+  potionCompanionStatus.textContent = 'The lab frog is peeking over the rim.';
 
   try {
     const { potion } = await api('/api/games/potion-lab/mix', {
@@ -651,12 +685,40 @@ async function mixPotion() {
       body: { ingredients: [...state.potion.selectedIds] },
     });
     state.potion.result = potion;
+    state.potion.reaction = null;
     renderPotionLab();
     updatePotionScene(potion.color);
   } catch (error) {
     potionResult.textContent = error.message;
     potionMixButton.disabled = false;
+    potionTestButton.disabled = true;
   }
+}
+
+function testPotion() {
+  if (!state.potion?.result) {
+    return;
+  }
+
+  const reaction = createPotionReaction(state.potion.result);
+  state.potion.reaction = reaction;
+  potionCompanionStatus.textContent = reaction.copy;
+  potionTestButton.disabled = true;
+
+  const sceneState = state.potion.scene;
+  if (sceneState) {
+    sceneState.reaction = reaction;
+    sceneState.reactionStartedAt = performance.now();
+    sceneState.reactionUntil = sceneState.reactionStartedAt + 4600;
+  }
+
+  window.setTimeout(() => {
+    if (state.potion?.reaction === reaction) {
+      state.potion.reaction = null;
+      potionCompanionStatus.textContent = 'The lab frog is ready for another tiny test.';
+      potionTestButton.disabled = !state.potion.result;
+    }
+  }, 4700);
 }
 
 function initPotionScene() {
@@ -726,6 +788,12 @@ function initPotionScene() {
     return bubble;
   });
 
+  const companion = createFrogCompanion();
+  companion.position.set(2.05, -0.16, 0.52);
+  companion.userData.baseY = companion.position.y;
+  companion.userData.baseScale = 1;
+  lab.add(companion);
+
   state.potion.scene = {
     scene,
     camera,
@@ -733,7 +801,11 @@ function initPotionScene() {
     lab,
     liquid,
     bubbles,
+    companion,
     ingredientGroup: new THREE.Group(),
+    reaction: null,
+    reactionStartedAt: 0,
+    reactionUntil: 0,
     startedAt: performance.now(),
   };
   lab.add(state.potion.scene.ingredientGroup);
@@ -783,8 +855,77 @@ function animatePotionScene() {
     mesh.rotation.y += 0.016;
     mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 1.6 + index) * 0.08;
   });
+  animatePotionCompanion(sceneState, elapsed);
   sceneState.renderer.render(sceneState.scene, sceneState.camera);
   window.requestAnimationFrame(animatePotionScene);
+}
+
+function createFrogCompanion() {
+  const frog = new THREE.Group();
+  const frogGreen = new THREE.MeshStandardMaterial({ color: '#64b65f', roughness: 0.45 });
+  const bellyGreen = new THREE.MeshStandardMaterial({ color: '#b7e58b', roughness: 0.5 });
+  const eyeWhite = new THREE.MeshStandardMaterial({ color: '#fffdf4', roughness: 0.4 });
+  const eyeBlack = new THREE.MeshStandardMaterial({ color: '#17202c', roughness: 0.35 });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 18), frogGreen);
+  body.scale.set(1.12, 0.82, 0.92);
+  frog.add(body);
+
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 14), bellyGreen);
+  belly.scale.set(1, 0.62, 0.32);
+  belly.position.set(0, -0.03, 0.26);
+  frog.add(belly);
+
+  [-0.14, 0.14].forEach((x) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), eyeWhite);
+    eye.position.set(x, 0.28, 0.22);
+    frog.add(eye);
+
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), eyeBlack);
+    pupil.position.set(x, 0.28, 0.29);
+    frog.add(pupil);
+  });
+
+  [-0.22, 0.22].forEach((x) => {
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 10), frogGreen);
+    foot.scale.set(1.45, 0.42, 0.72);
+    foot.position.set(x, -0.27, 0.18);
+    frog.add(foot);
+  });
+
+  return frog;
+}
+
+function animatePotionCompanion(sceneState, elapsed) {
+  const frog = sceneState.companion;
+  const now = performance.now();
+  const active = sceneState.reaction && now < sceneState.reactionUntil;
+  const reactionElapsed = active ? (now - sceneState.reactionStartedAt) / 1000 : 0;
+  frog.rotation.set(0, Math.sin(elapsed * 0.8) * 0.16, Math.sin(elapsed * 1.4) * 0.05);
+  frog.position.y = frog.userData.baseY + Math.sin(elapsed * 1.8) * 0.025;
+  frog.scale.setScalar(1);
+
+  if (!active) {
+    sceneState.reaction = null;
+    return;
+  }
+
+  if (sceneState.reaction.type === 'hop') {
+    frog.position.y = frog.userData.baseY + Math.abs(Math.sin(reactionElapsed * 8)) * 0.48;
+    frog.rotation.z = Math.sin(reactionElapsed * 10) * 0.16;
+  } else if (sceneState.reaction.type === 'spin') {
+    frog.rotation.y = reactionElapsed * 7;
+    frog.scale.setScalar(1 + Math.sin(reactionElapsed * 12) * 0.08);
+  } else if (sceneState.reaction.type === 'puff') {
+    frog.scale.set(1.18 + Math.sin(reactionElapsed * 10) * 0.14, 0.82, 1.18 + Math.cos(reactionElapsed * 8) * 0.08);
+    frog.position.y = frog.userData.baseY + 0.06;
+  } else if (sceneState.reaction.type === 'snooze') {
+    frog.rotation.z = -0.42 + Math.sin(reactionElapsed * 3) * 0.04;
+    frog.position.y = frog.userData.baseY - 0.08;
+  } else {
+    frog.scale.setScalar(0.82 + Math.abs(Math.sin(reactionElapsed * 6)) * 0.42);
+    frog.position.y = frog.userData.baseY + Math.sin(reactionElapsed * 5) * 0.18;
+  }
 }
 
 function updatePotionScene(forcedColor) {
@@ -822,6 +963,20 @@ function blendColors(colors) {
   }, [0, 0, 0]);
 
   return `#${totals.map((channel) => Math.round(channel / colors.length).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function createPotionReaction(potion) {
+  const seed = potion.ingredients.map((ingredient) => ingredient.id).join('|') + potion.name;
+  const hash = [...seed].reduce((total, character) => total + character.charCodeAt(0), 0);
+  const reactions = [
+    { type: 'hop', copy: 'The lab frog bounces in three proud hops.' },
+    { type: 'spin', copy: 'The lab frog twirls like it heard tiny dance music.' },
+    { type: 'puff', copy: 'The lab frog puffs up like a very pleased balloon.' },
+    { type: 'snooze', copy: 'The lab frog takes a cozy two-second pretend nap.' },
+    { type: 'spark', copy: 'The lab frog sparkles, shrinks, and pops back to normal.' },
+  ];
+
+  return reactions[hash % reactions.length];
 }
 
 async function showConstellationStories() {
