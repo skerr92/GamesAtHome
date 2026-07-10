@@ -1,15 +1,22 @@
+import * as THREE from '/vendor/three.module.js';
+
 const state = {
   mode: 'register',
   status: null,
   game: null,
   mystery: null,
   adventure: null,
+  potion: null,
+  constellation: null,
   questionIndex: 0,
   loadingMoreQuestions: false,
   timerId: null,
 };
 
 const QUESTION_SECONDS = 60;
+const MAX_POTION_INGREDIENTS = 3;
+const MAX_CONSTELLATION_STARS = 7;
+const MIN_CONSTELLATION_STARS = 3;
 
 const authPanel = document.querySelector('.auth-panel');
 const homePanel = document.querySelector('#home-panel');
@@ -29,6 +36,8 @@ const tabs = Array.from(document.querySelectorAll('.tab'));
 const startGameButton = document.querySelector('#start-game-button');
 const startMysteryButton = document.querySelector('#start-mystery-button');
 const startAdventureButton = document.querySelector('#start-adventure-button');
+const startPotionButton = document.querySelector('#start-potion-button');
+const startConstellationButton = document.querySelector('#start-constellation-button');
 const loadingView = document.querySelector('#loading-view');
 const loadingCopy = document.querySelector('#loading-copy');
 const topicsView = document.querySelector('#topics-view');
@@ -76,6 +85,23 @@ const adventureChoices = document.querySelector('#adventure-choices');
 const adventureResult = document.querySelector('#adventure-result');
 const adventureHomeButton = document.querySelector('#adventure-home-button');
 const adventureNewButton = document.querySelector('#adventure-new-button');
+const potionLabView = document.querySelector('#potion-lab-view');
+const potionCounter = document.querySelector('#potion-counter');
+const potionCanvas = document.querySelector('#potion-canvas');
+const ingredientGrid = document.querySelector('#ingredient-grid');
+const potionResult = document.querySelector('#potion-result');
+const potionHomeButton = document.querySelector('#potion-home-button');
+const potionMixButton = document.querySelector('#potion-mix-button');
+const constellationView = document.querySelector('#constellation-view');
+const constellationCounter = document.querySelector('#constellation-counter');
+const constellationCanvas = document.querySelector('#constellation-canvas');
+const constellationThemeGrid = document.querySelector('#constellation-theme-grid');
+const constellationTitle = document.querySelector('#constellation-title');
+const constellationStory = document.querySelector('#constellation-story');
+const constellationMessage = document.querySelector('#constellation-message');
+const constellationHomeButton = document.querySelector('#constellation-home-button');
+const constellationClearButton = document.querySelector('#constellation-clear-button');
+const constellationStoryButton = document.querySelector('#constellation-story-button');
 
 await refreshStatus();
 await refreshSession();
@@ -120,6 +146,8 @@ logoutButton.addEventListener('click', async () => {
 startGameButton.addEventListener('click', startWrongAnswersOnly);
 startMysteryButton.addEventListener('click', showMysterySetup);
 startAdventureButton.addEventListener('click', showAdventureSetup);
+startPotionButton.addEventListener('click', showPotionLab);
+startConstellationButton.addEventListener('click', showConstellationStories);
 mysteryCategoryGrid.addEventListener('click', (event) => {
   const button = event.target.closest('[data-category]');
   if (button) {
@@ -144,6 +172,24 @@ adventureChoices.addEventListener('click', (event) => {
 });
 adventureHomeButton.addEventListener('click', showHomeFromGame);
 adventureNewButton.addEventListener('click', showAdventureSetup);
+potionHomeButton.addEventListener('click', showHomeFromGame);
+potionMixButton.addEventListener('click', mixPotion);
+ingredientGrid.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-ingredient-id]');
+  if (button) {
+    togglePotionIngredient(button.dataset.ingredientId);
+  }
+});
+constellationHomeButton.addEventListener('click', showHomeFromGame);
+constellationClearButton.addEventListener('click', clearConstellationStars);
+constellationStoryButton.addEventListener('click', tellConstellationStory);
+constellationThemeGrid.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-constellation-theme]');
+  if (button) {
+    selectConstellationTheme(button.dataset.constellationTheme);
+  }
+});
+constellationCanvas.addEventListener('pointerdown', handleConstellationPointer);
 revealAnswerButton.addEventListener('click', () => {
   const question = state.game?.questions[state.questionIndex];
   if (question) {
@@ -254,6 +300,8 @@ function showLoading(copy) {
   mysteryPlayView.hidden = true;
   adventureSetupView.hidden = true;
   adventurePlayView.hidden = true;
+  potionLabView.hidden = true;
+  constellationView.hidden = true;
   gameError.hidden = true;
 }
 
@@ -265,6 +313,8 @@ function renderTopics(topics) {
   mysteryPlayView.hidden = true;
   adventureSetupView.hidden = true;
   adventurePlayView.hidden = true;
+  potionLabView.hidden = true;
+  constellationView.hidden = true;
   gameError.hidden = true;
   topicGrid.replaceChildren(
     ...topics.map((topic) => {
@@ -296,6 +346,8 @@ async function loadQuestions(topic) {
     mysteryPlayView.hidden = true;
     adventureSetupView.hidden = true;
     adventurePlayView.hidden = true;
+    potionLabView.hidden = true;
+    constellationView.hidden = true;
     gameError.hidden = true;
     renderQuestion();
   } catch (error) {
@@ -356,6 +408,8 @@ function showGameError(copy) {
   mysteryPlayView.hidden = true;
   adventureSetupView.hidden = true;
   adventurePlayView.hidden = true;
+  potionLabView.hidden = true;
+  constellationView.hidden = true;
   gameError.hidden = false;
   gameMessage.textContent = copy;
 }
@@ -372,6 +426,8 @@ function showMysterySetup() {
   mysteryPlayView.hidden = true;
   adventureSetupView.hidden = true;
   adventurePlayView.hidden = true;
+  potionLabView.hidden = true;
+  constellationView.hidden = true;
   gameError.hidden = true;
   gameMessage.textContent = '';
 }
@@ -389,6 +445,8 @@ async function startMysteryObject(category) {
     mysteryPlayView.hidden = false;
     adventureSetupView.hidden = true;
     adventurePlayView.hidden = true;
+    potionLabView.hidden = true;
+    constellationView.hidden = true;
     gameError.hidden = true;
     renderMysteryObject();
   } catch (error) {
@@ -408,6 +466,8 @@ function showAdventureSetup() {
   mysteryPlayView.hidden = true;
   adventureSetupView.hidden = false;
   adventurePlayView.hidden = true;
+  potionLabView.hidden = true;
+  constellationView.hidden = true;
   gameError.hidden = true;
   gameMessage.textContent = '';
   selectAdventureTheme(adventureTheme.value || 'Enchanted forest');
@@ -439,6 +499,8 @@ async function startTextAdventure(event) {
     loadingView.hidden = true;
     adventureSetupView.hidden = true;
     adventurePlayView.hidden = false;
+    potionLabView.hidden = true;
+    constellationView.hidden = true;
     gameError.hidden = true;
     renderTextAdventure();
   } catch (error) {
@@ -493,6 +555,597 @@ function renderTextAdventure() {
 function setAdventureChoicesDisabled(disabled) {
   Array.from(adventureChoices.querySelectorAll('button')).forEach((button) => {
     button.disabled = disabled;
+  });
+}
+
+async function showPotionLab() {
+  stopQuestionTimer();
+  state.potion = {
+    ingredients: [],
+    selectedIds: new Set(),
+    result: null,
+    scene: state.potion?.scene ?? null,
+  };
+  homePanel.hidden = true;
+  gamePanel.hidden = false;
+  loadingView.hidden = true;
+  topicsView.hidden = true;
+  questionsView.hidden = true;
+  mysterySetupView.hidden = true;
+  mysteryPlayView.hidden = true;
+  adventureSetupView.hidden = true;
+  adventurePlayView.hidden = true;
+  potionLabView.hidden = false;
+  constellationView.hidden = true;
+  gameError.hidden = true;
+  potionResult.textContent = 'Loading the ingredient shelf...';
+  potionMixButton.disabled = true;
+
+  try {
+    const { ingredients } = await api('/api/games/potion-lab/ingredients');
+    state.potion.ingredients = ingredients;
+    renderPotionLab();
+    initPotionScene();
+    updatePotionScene();
+  } catch (error) {
+    showGameError(error.message);
+  }
+}
+
+function renderPotionLab() {
+  const selectedCount = state.potion.selectedIds.size;
+  potionCounter.textContent = `${selectedCount} / ${MAX_POTION_INGREDIENTS}`;
+  potionMixButton.disabled = selectedCount < 2;
+  ingredientGrid.replaceChildren(
+    ...state.potion.ingredients.map((ingredient) => {
+      const button = document.createElement('button');
+      button.className = 'ingredient-button';
+      button.type = 'button';
+      button.dataset.ingredientId = ingredient.id;
+      button.classList.toggle('is-selected', state.potion.selectedIds.has(ingredient.id));
+      button.innerHTML = '<span class="ingredient-swatch"></span><span class="ingredient-name"></span><span class="ingredient-description"></span>';
+      button.querySelector('.ingredient-swatch').style.background = ingredient.color;
+      button.querySelector('.ingredient-name').textContent = ingredient.name;
+      button.querySelector('.ingredient-description').textContent = ingredient.description;
+      return button;
+    }),
+  );
+
+  if (state.potion.result) {
+    potionResult.textContent = `${state.potion.result.name}: ${state.potion.result.description} Effect: ${state.potion.result.effect}`;
+    return;
+  }
+
+  potionResult.textContent = selectedCount < 2
+    ? 'Pick at least two ingredients from the shelf.'
+    : 'Ready to mix.';
+}
+
+function togglePotionIngredient(ingredientId) {
+  if (!state.potion) {
+    return;
+  }
+
+  state.potion.result = null;
+  if (state.potion.selectedIds.has(ingredientId)) {
+    state.potion.selectedIds.delete(ingredientId);
+  } else if (state.potion.selectedIds.size < MAX_POTION_INGREDIENTS) {
+    state.potion.selectedIds.add(ingredientId);
+  }
+
+  renderPotionLab();
+  updatePotionScene();
+}
+
+async function mixPotion() {
+  if (!state.potion || state.potion.selectedIds.size < 2) {
+    return;
+  }
+
+  potionMixButton.disabled = true;
+  potionResult.textContent = 'Mixing...';
+
+  try {
+    const { potion } = await api('/api/games/potion-lab/mix', {
+      method: 'POST',
+      body: { ingredients: [...state.potion.selectedIds] },
+    });
+    state.potion.result = potion;
+    renderPotionLab();
+    updatePotionScene(potion.color);
+  } catch (error) {
+    potionResult.textContent = error.message;
+    potionMixButton.disabled = false;
+  }
+}
+
+function initPotionScene() {
+  if (state.potion.scene) {
+    resizePotionRenderer();
+    return;
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#17202c');
+
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+  camera.position.set(0, 2.8, 6.2);
+  camera.lookAt(0, 0.7, 0);
+
+  const renderer = new THREE.WebGLRenderer({ canvas: potionCanvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const lab = new THREE.Group();
+  scene.add(lab);
+
+  const ambient = new THREE.HemisphereLight('#fff2cc', '#203045', 2);
+  scene.add(ambient);
+  const keyLight = new THREE.DirectionalLight('#ffffff', 2.4);
+  keyLight.position.set(3, 5, 4);
+  scene.add(keyLight);
+
+  const table = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.2, 3.4, 0.28, 48),
+    new THREE.MeshStandardMaterial({ color: '#7b5134', roughness: 0.65 }),
+  );
+  table.position.y = -0.58;
+  lab.add(table);
+
+  const cauldron = new THREE.Mesh(
+    new THREE.SphereGeometry(1.36, 48, 24, 0, Math.PI * 2, 0.35, Math.PI * 0.82),
+    new THREE.MeshStandardMaterial({ color: '#2b2d35', roughness: 0.42, metalness: 0.15 }),
+  );
+  cauldron.scale.y = 0.82;
+  cauldron.position.y = 0.12;
+  lab.add(cauldron);
+
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(1.18, 0.12, 18, 72),
+    new THREE.MeshStandardMaterial({ color: '#1d2028', roughness: 0.35 }),
+  );
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.9;
+  lab.add(rim);
+
+  const liquid = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.05, 1.05, 0.1, 64),
+    new THREE.MeshStandardMaterial({ color: '#7a4dd8', emissive: '#32125f', emissiveIntensity: 0.45, roughness: 0.2 }),
+  );
+  liquid.position.y = 0.9;
+  lab.add(liquid);
+
+  const bubbles = Array.from({ length: 18 }, (_, index) => {
+    const bubble = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045 + (index % 3) * 0.018, 16, 12),
+      new THREE.MeshStandardMaterial({ color: '#fff6c7', emissive: '#f4c542', emissiveIntensity: 0.35 }),
+    );
+    bubble.userData.angle = index * 1.9;
+    bubble.userData.radius = 0.25 + (index % 5) * 0.14;
+    bubble.userData.speed = 0.55 + (index % 4) * 0.18;
+    lab.add(bubble);
+    return bubble;
+  });
+
+  state.potion.scene = {
+    scene,
+    camera,
+    renderer,
+    lab,
+    liquid,
+    bubbles,
+    ingredientGroup: new THREE.Group(),
+    startedAt: performance.now(),
+  };
+  lab.add(state.potion.scene.ingredientGroup);
+  window.addEventListener('resize', resizePotionRenderer);
+  resizePotionRenderer();
+  animatePotionScene();
+}
+
+function resizePotionRenderer() {
+  const sceneState = state.potion?.scene;
+  if (!sceneState) {
+    return;
+  }
+
+  const bounds = potionCanvas.parentElement.getBoundingClientRect();
+  const width = Math.max(320, Math.floor(bounds.width));
+  const height = Math.max(320, Math.floor(bounds.height));
+  sceneState.camera.aspect = width / height;
+  const halfFov = Math.tan((sceneState.camera.fov * Math.PI) / 360);
+  sceneState.camera.position.z = Math.max(8.2, 4.2 / (halfFov * sceneState.camera.aspect), 3 / halfFov);
+  sceneState.camera.lookAt(0, 0, 0);
+  sceneState.camera.updateProjectionMatrix();
+  sceneState.renderer.setSize(width, height, false);
+}
+
+function animatePotionScene() {
+  const sceneState = state.potion?.scene;
+  if (!sceneState) {
+    return;
+  }
+
+  const elapsed = (performance.now() - sceneState.startedAt) / 1000;
+  sceneState.lab.rotation.y = Math.sin(elapsed * 0.26) * 0.08;
+  sceneState.liquid.rotation.y = elapsed * 0.9;
+  sceneState.bubbles.forEach((bubble, index) => {
+    const lift = (elapsed * bubble.userData.speed + index * 0.13) % 1;
+    const angle = bubble.userData.angle + elapsed * 0.8;
+    bubble.position.set(
+      Math.cos(angle) * bubble.userData.radius,
+      0.94 + lift * 0.92,
+      Math.sin(angle) * bubble.userData.radius,
+    );
+    bubble.scale.setScalar(0.75 + lift * 0.9);
+  });
+  sceneState.ingredientGroup.children.forEach((mesh, index) => {
+    mesh.rotation.x += 0.01 + index * 0.002;
+    mesh.rotation.y += 0.016;
+    mesh.position.y = mesh.userData.baseY + Math.sin(elapsed * 1.6 + index) * 0.08;
+  });
+  sceneState.renderer.render(sceneState.scene, sceneState.camera);
+  window.requestAnimationFrame(animatePotionScene);
+}
+
+function updatePotionScene(forcedColor) {
+  const sceneState = state.potion?.scene;
+  if (!sceneState) {
+    return;
+  }
+
+  const selected = state.potion.ingredients.filter((ingredient) => state.potion.selectedIds.has(ingredient.id));
+  const potionColor = forcedColor ?? blendColors(selected.map((ingredient) => ingredient.color)) ?? '#7a4dd8';
+  sceneState.liquid.material.color.set(potionColor);
+  sceneState.liquid.material.emissive.set(potionColor);
+  sceneState.ingredientGroup.clear();
+
+  selected.forEach((ingredient, index) => {
+    const mesh = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.2, 1),
+      new THREE.MeshStandardMaterial({ color: ingredient.color, emissive: ingredient.color, emissiveIntensity: 0.2, roughness: 0.25 }),
+    );
+    const angle = (Math.PI * 2 * index) / Math.max(selected.length, 1) + 0.4;
+    mesh.position.set(Math.cos(angle) * 1.85, 1.35, Math.sin(angle) * 1.85);
+    mesh.userData.baseY = mesh.position.y;
+    sceneState.ingredientGroup.add(mesh);
+  });
+}
+
+function blendColors(colors) {
+  if (!colors.length) {
+    return null;
+  }
+
+  const totals = colors.reduce((channels, color) => {
+    const rgb = color.replace('#', '').match(/.{1,2}/g).map((channel) => Number.parseInt(channel, 16));
+    return [channels[0] + rgb[0], channels[1] + rgb[1], channels[2] + rgb[2]];
+  }, [0, 0, 0]);
+
+  return `#${totals.map((channel) => Math.round(channel / colors.length).toString(16).padStart(2, '0')).join('')}`;
+}
+
+async function showConstellationStories() {
+  stopQuestionTimer();
+  state.constellation = {
+    themes: [],
+    theme: null,
+    stars: createConstellationStars(),
+    selectedIds: [],
+    result: null,
+    scene: state.constellation?.scene ?? null,
+  };
+  homePanel.hidden = true;
+  gamePanel.hidden = false;
+  loadingView.hidden = true;
+  topicsView.hidden = true;
+  questionsView.hidden = true;
+  mysterySetupView.hidden = true;
+  mysteryPlayView.hidden = true;
+  adventureSetupView.hidden = true;
+  adventurePlayView.hidden = true;
+  potionLabView.hidden = true;
+  constellationView.hidden = false;
+  gameError.hidden = true;
+  constellationTitle.textContent = 'Waiting for stars';
+  constellationStory.textContent = 'Loading the night sky...';
+  constellationMessage.textContent = '';
+  constellationStoryButton.disabled = true;
+
+  try {
+    const { themes } = await api('/api/games/constellation-stories/themes');
+    state.constellation.themes = themes;
+    state.constellation.theme = themes[0] ?? 'Brave helpers';
+    renderConstellationStories();
+    initConstellationScene();
+    updateConstellationScene();
+  } catch (error) {
+    showGameError(error.message);
+  }
+}
+
+function renderConstellationStories() {
+  const selectedCount = state.constellation.selectedIds.length;
+  constellationCounter.textContent = `${selectedCount} / ${MAX_CONSTELLATION_STARS}`;
+  constellationStoryButton.disabled = selectedCount < MIN_CONSTELLATION_STARS;
+  constellationThemeGrid.replaceChildren(
+    ...state.constellation.themes.map((theme) => {
+      const button = document.createElement('button');
+      button.className = 'topic-button';
+      button.type = 'button';
+      button.dataset.constellationTheme = theme;
+      button.textContent = theme;
+      button.classList.toggle('is-selected', state.constellation.theme === theme);
+      return button;
+    }),
+  );
+
+  if (state.constellation.result) {
+    constellationTitle.textContent = state.constellation.result.title;
+    constellationStory.textContent = state.constellation.result.story;
+    constellationMessage.textContent = state.constellation.result.message;
+    return;
+  }
+
+  constellationTitle.textContent = selectedCount >= MIN_CONSTELLATION_STARS ? 'Ready for a story' : 'Waiting for stars';
+  constellationStory.textContent = selectedCount
+    ? 'Keep drawing, or tell the story when your shape is ready.'
+    : 'Pick a theme and draw a shape in the sky.';
+  constellationMessage.textContent = '';
+}
+
+function selectConstellationTheme(theme) {
+  if (!state.constellation) {
+    return;
+  }
+
+  state.constellation.theme = theme;
+  state.constellation.result = null;
+  renderConstellationStories();
+}
+
+function clearConstellationStars() {
+  if (!state.constellation) {
+    return;
+  }
+
+  state.constellation.selectedIds = [];
+  state.constellation.result = null;
+  renderConstellationStories();
+  updateConstellationScene();
+}
+
+async function tellConstellationStory() {
+  if (!state.constellation || state.constellation.selectedIds.length < MIN_CONSTELLATION_STARS) {
+    return;
+  }
+
+  constellationStoryButton.disabled = true;
+  constellationStory.textContent = 'Reading the stars...';
+  constellationMessage.textContent = '';
+
+  const selectedStars = state.constellation.selectedIds.map((starId) => {
+    const star = state.constellation.stars.find((candidate) => candidate.id === starId);
+    return { id: star.id, x: star.x, y: star.y };
+  });
+
+  try {
+    const { story } = await api('/api/games/constellation-stories/story', {
+      method: 'POST',
+      body: {
+        theme: state.constellation.theme,
+        stars: selectedStars,
+      },
+    });
+    state.constellation.result = story;
+    renderConstellationStories();
+  } catch (error) {
+    constellationStory.textContent = error.message;
+    constellationStoryButton.disabled = false;
+  }
+}
+
+function handleConstellationPointer(event) {
+  const sceneState = state.constellation?.scene;
+  if (!sceneState) {
+    return;
+  }
+
+  const bounds = constellationCanvas.getBoundingClientRect();
+  const hit = nearestConstellationStar(event.clientX - bounds.left, event.clientY - bounds.top, bounds, sceneState.camera);
+  const starId = hit?.star.id;
+  if (!starId) {
+    return;
+  }
+
+  toggleConstellationStar(starId);
+}
+
+function nearestConstellationStar(pointerX, pointerY, bounds, camera) {
+  return state.constellation.stars
+    .map((star) => {
+      const projected = new THREE.Vector3(star.x, star.y, star.z).project(camera);
+      const screenX = ((projected.x + 1) / 2) * bounds.width;
+      const screenY = ((1 - projected.y) / 2) * bounds.height;
+      return {
+        star,
+        distance: Math.hypot(pointerX - screenX, pointerY - screenY),
+      };
+    })
+    .sort((left, right) => left.distance - right.distance)[0];
+}
+
+function toggleConstellationStar(starId) {
+  const selectedIds = state.constellation.selectedIds;
+  state.constellation.result = null;
+  if (selectedIds.includes(starId)) {
+    state.constellation.selectedIds = selectedIds.filter((id) => id !== starId);
+  } else if (selectedIds.length < MAX_CONSTELLATION_STARS) {
+    selectedIds.push(starId);
+  }
+
+  renderConstellationStories();
+  updateConstellationScene();
+}
+
+function initConstellationScene() {
+  if (state.constellation.scene) {
+    resizeConstellationRenderer();
+    return;
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#07111f');
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+  camera.position.set(0, 0, 8.2);
+  camera.lookAt(0, 0, 0);
+
+  const renderer = new THREE.WebGLRenderer({ canvas: constellationCanvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const ambient = new THREE.AmbientLight('#d9e8ff', 1.3);
+  scene.add(ambient);
+  const glow = new THREE.PointLight('#b9dcff', 28, 18);
+  glow.position.set(0, 0, 3);
+  scene.add(glow);
+
+  const starGroup = new THREE.Group();
+  const backgroundGroup = new THREE.Group();
+  scene.add(backgroundGroup);
+  scene.add(starGroup);
+
+  createBackgroundStars().forEach((star) => {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(star.size, 10, 8),
+      new THREE.MeshBasicMaterial({ color: star.color }),
+    );
+    mesh.position.set(star.x, star.y, star.z);
+    backgroundGroup.add(mesh);
+  });
+
+  state.constellation.stars.forEach((star) => {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.115 + star.brightness * 0.035, 18, 14),
+      new THREE.MeshStandardMaterial({ color: '#fff7bf', emissive: '#f6d77a', emissiveIntensity: 0.8 + star.brightness * 0.5 }),
+    );
+    mesh.position.set(star.x, star.y, star.z);
+    mesh.userData.starId = star.id;
+    mesh.userData.baseScale = 1;
+    starGroup.add(mesh);
+  });
+
+  const line = new THREE.Line(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: '#9edcff', transparent: true, opacity: 0.9 }),
+  );
+  scene.add(line);
+
+  state.constellation.scene = {
+    scene,
+    camera,
+    renderer,
+    starGroup,
+    backgroundGroup,
+    line,
+    raycaster: new THREE.Raycaster(),
+    pointer: new THREE.Vector2(),
+    startedAt: performance.now(),
+  };
+  window.addEventListener('resize', resizeConstellationRenderer);
+  resizeConstellationRenderer();
+  animateConstellationScene();
+}
+
+function resizeConstellationRenderer() {
+  const sceneState = state.constellation?.scene;
+  if (!sceneState) {
+    return;
+  }
+
+  const bounds = constellationCanvas.parentElement.getBoundingClientRect();
+  const width = Math.max(320, Math.floor(bounds.width));
+  const height = Math.max(320, Math.floor(bounds.height));
+  sceneState.camera.aspect = width / height;
+  sceneState.camera.updateProjectionMatrix();
+  sceneState.renderer.setSize(width, height, false);
+}
+
+function animateConstellationScene() {
+  const sceneState = state.constellation?.scene;
+  if (!sceneState) {
+    return;
+  }
+
+  const elapsed = (performance.now() - sceneState.startedAt) / 1000;
+  sceneState.backgroundGroup.rotation.z = elapsed * 0.006;
+  sceneState.starGroup.children.forEach((mesh, index) => {
+    const selected = state.constellation.selectedIds.includes(mesh.userData.starId);
+    const pulse = selected ? 1.3 + Math.sin(elapsed * 3 + index) * 0.18 : 1 + Math.sin(elapsed * 1.6 + index) * 0.08;
+    mesh.scale.setScalar(pulse);
+  });
+  sceneState.renderer.render(sceneState.scene, sceneState.camera);
+  window.requestAnimationFrame(animateConstellationScene);
+}
+
+function updateConstellationScene() {
+  const sceneState = state.constellation?.scene;
+  if (!sceneState) {
+    return;
+  }
+
+  const selected = new Set(state.constellation.selectedIds);
+  sceneState.starGroup.children.forEach((mesh) => {
+    const isSelected = selected.has(mesh.userData.starId);
+    mesh.material.color.set(isSelected ? '#8ee7ff' : '#fff7bf');
+    mesh.material.emissive.set(isSelected ? '#48c6ff' : '#f6d77a');
+    mesh.material.emissiveIntensity = isSelected ? 1.5 : 0.85;
+  });
+
+  const points = state.constellation.selectedIds
+    .map((starId) => state.constellation.stars.find((star) => star.id === starId))
+    .filter(Boolean)
+    .map((star) => new THREE.Vector3(star.x, star.y, star.z));
+  sceneState.line.geometry.dispose();
+  sceneState.line.geometry = new THREE.BufferGeometry().setFromPoints(points);
+}
+
+function createConstellationStars() {
+  return [
+    { id: 'Lyra', x: -3.2, y: 1.75, z: 0, brightness: 0.9 },
+    { id: 'Pip', x: -2.25, y: 2.25, z: 0.12, brightness: 0.7 },
+    { id: 'Mira', x: -1.15, y: 1.55, z: -0.08, brightness: 0.95 },
+    { id: 'Talo', x: 0.2, y: 2.05, z: 0.05, brightness: 0.65 },
+    { id: 'Nomi', x: 1.45, y: 1.55, z: -0.04, brightness: 0.82 },
+    { id: 'Vega', x: 2.9, y: 1.9, z: 0.1, brightness: 1 },
+    { id: 'Bram', x: -3.45, y: 0.45, z: -0.02, brightness: 0.55 },
+    { id: 'Ora', x: -2.05, y: 0.65, z: 0.08, brightness: 0.78 },
+    { id: 'Jun', x: -0.75, y: 0.3, z: 0, brightness: 0.68 },
+    { id: 'Kite', x: 0.75, y: 0.75, z: -0.1, brightness: 0.86 },
+    { id: 'Luma', x: 2.0, y: 0.35, z: 0.04, brightness: 0.72 },
+    { id: 'Sora', x: 3.25, y: 0.72, z: -0.04, brightness: 0.64 },
+    { id: 'Fenn', x: -2.85, y: -0.75, z: 0.05, brightness: 0.73 },
+    { id: 'Ari', x: -1.55, y: -0.55, z: -0.06, brightness: 0.93 },
+    { id: 'Tess', x: -0.2, y: -1.05, z: 0.03, brightness: 0.6 },
+    { id: 'Rook', x: 1.25, y: -0.65, z: 0.1, brightness: 0.8 },
+    { id: 'Ember', x: 2.55, y: -0.95, z: -0.05, brightness: 0.88 },
+    { id: 'Nova', x: -3.3, y: -1.9, z: 0.08, brightness: 0.58 },
+    { id: 'Wisp', x: -1.95, y: -2.05, z: 0, brightness: 0.76 },
+    { id: 'Ollo', x: -0.65, y: -2.28, z: -0.08, brightness: 0.66 },
+    { id: 'Zin', x: 0.85, y: -2.0, z: 0.04, brightness: 0.82 },
+    { id: 'Bela', x: 2.25, y: -2.2, z: 0.08, brightness: 0.7 },
+  ];
+}
+
+function createBackgroundStars() {
+  return Array.from({ length: 90 }, (_, index) => {
+    const column = index % 15;
+    const row = Math.floor(index / 15);
+    return {
+      x: -4.25 + column * 0.62 + ((index * 37) % 17) * 0.012,
+      y: -2.7 + row * 0.9 + ((index * 19) % 13) * 0.012,
+      z: -1.2 - ((index * 11) % 9) * 0.08,
+      size: 0.014 + ((index * 7) % 4) * 0.006,
+      color: index % 5 === 0 ? '#b8d8ff' : '#f8fbff',
+    };
   });
 }
 

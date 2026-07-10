@@ -34,6 +34,12 @@ PORT=5178 npm start
 
 ## Run The App
 
+Install dependencies first:
+
+```sh
+npm install
+```
+
 ```sh
 npm start
 ```
@@ -42,6 +48,36 @@ Then open:
 
 ```text
 http://localhost:5177
+```
+
+To run GamesAtHome as a background process and write output to a logfile:
+
+```sh
+npm run start:bg
+```
+
+By default this writes to:
+
+```text
+logs/games-at-home.log
+```
+
+It also writes the process id to:
+
+```text
+logs/games-at-home.pid
+```
+
+You can stop the background process with:
+
+```sh
+kill "$(cat logs/games-at-home.pid)"
+```
+
+You can override the output locations:
+
+```sh
+LOG_FILE=/tmp/games-at-home.log PID_FILE=/tmp/games-at-home.pid npm run start:bg
 ```
 
 ## Local Accounts
@@ -78,6 +114,20 @@ Text Adventure uses the configured model as a story guide:
 - The backend asks the model for a one-paragraph story start, then makes a separate request for exactly two next-action choices.
 - Each choice asks the model for the next small story paragraph, then makes a separate request for two more choices.
 - Adventures stay short and kid-friendly, with a turn limit so the story can wrap up.
+
+Potion Lab uses the configured model as a playful potion namer:
+
+- Players choose 2 or 3 ingredients from the lab shelf.
+- The browser renders an animated Three.js cauldron locally.
+- The backend validates the selected ingredient ids, then asks the model for a short kid-friendly potion name, pretend effect, and reveal.
+- Code normalizes the response and blends ingredient colors so the cauldron always has a usable potion color.
+
+Constellation Stories uses the configured model as a sky storyteller:
+
+- Players choose a broad kid-friendly story theme.
+- Players connect 3 to 7 stars in an interactive Three.js night sky.
+- The backend validates the selected star ids and positions, then asks the model for a short pretend constellation title, story, and message.
+- The star map is rendered locally; only the selected shape and theme are sent to the model.
 
 ## Reset Local Accounts
 

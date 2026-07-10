@@ -571,6 +571,157 @@ input:focus {
   opacity: 0.72;
 }
 
+.potion-lab-view {
+  display: grid;
+  gap: 18px;
+}
+
+.potion-stage {
+  width: 100%;
+  min-height: clamp(360px, 54vh, 640px);
+  overflow: hidden;
+  border-radius: 8px;
+  background: #17202c;
+}
+
+#potion-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: clamp(360px, 54vh, 640px);
+}
+
+.potion-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.ingredient-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ingredient-button {
+  min-height: 116px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 8px 10px;
+  align-items: start;
+  padding: 14px;
+  color: var(--night);
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ingredient-button:hover,
+.ingredient-button:focus,
+.ingredient-button.is-selected {
+  outline: 3px solid rgba(47, 143, 125, 0.18);
+  border-color: var(--mint);
+}
+
+.ingredient-button.is-selected {
+  background: rgba(47, 143, 125, 0.1);
+}
+
+.ingredient-swatch {
+  width: 24px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(37, 50, 68, 0.18);
+}
+
+.ingredient-name {
+  min-width: 0;
+  color: var(--night);
+  font-weight: 900;
+}
+
+.ingredient-description {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.94rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.potion-result-panel {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 18px;
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.constellation-view {
+  display: grid;
+  gap: 18px;
+}
+
+.constellation-stage {
+  width: 100%;
+  min-height: clamp(380px, 58vh, 680px);
+  overflow: hidden;
+  border-radius: 8px;
+  background: #07111f;
+}
+
+#constellation-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: clamp(380px, 58vh, 680px);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.constellation-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(360px, 1.08fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.constellation-theme-grid {
+  margin-top: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.constellation-result-panel {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 18px;
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.constellation-result-panel h3,
+.constellation-story {
+  margin: 0;
+}
+
+.constellation-result-panel h3 {
+  color: var(--night);
+  font-size: 1.35rem;
+}
+
+.constellation-story {
+  color: var(--night);
+  font-weight: 750;
+  line-height: 1.55;
+}
+
 .game-error {
   display: grid;
   gap: 14px;
@@ -603,9 +754,13 @@ input:focus {
   .answers-list,
   .adventure-choices,
   .adventure-fields,
+  .constellation-controls,
+  .constellation-theme-grid,
   .game-actions,
+  .ingredient-grid,
   .mystery-entry,
-  .mystery-form {
+  .mystery-form,
+  .potion-controls {
     grid-template-columns: 1fr;
   }
 

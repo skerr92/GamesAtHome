@@ -90,6 +90,19 @@ export function publicMysteryState(game) {
   };
 }
 
+export function revealMysteryAnswerWhenDone(game, answer) {
+  if (answer.solved || game.questionsRemaining > 0) {
+    return answer.answer;
+  }
+
+  const object = String(game.object ?? '').trim();
+  if (!object || answer.answer.toLowerCase().includes(object.toLowerCase())) {
+    return answer.answer;
+  }
+
+  return `${answer.answer} The mystery object was ${object}.`;
+}
+
 export function normalizeCategory(category) {
   const cleanCategory = String(category ?? '').trim();
   if (!cleanCategory || cleanCategory.toLowerCase() === 'surprise me') {

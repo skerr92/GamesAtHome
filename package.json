@@ -6,10 +6,17 @@
   "description": "A locally hosted family game night web app with LLM-assisted games.",
   "scripts": {
     "start": "node src/server.js",
+    "start:bg": "sh scripts/start-background.sh",
     "dev": "node --watch src/server.js",
     "test": "node --test"
   },
   "engines": {
     "node": ">=22"
+  },
+  "dependencies": {
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.1"
   }
 }

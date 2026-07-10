@@ -5,11 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AuthStore } from './authStore.js';
 import { loadLocalConfig } from './config.js';
+import { CONSTELLATION_THEMES, createConstellationStory } from './constellationStoriesGame.js';
 import { OllamaClient } from './llmClient.js';
 import {
   answerMysteryQuestion,
   createMysteryStore,
   publicMysteryState,
+  revealMysteryAnswerWhenDone,
   startMysteryObject,
 } from './mysteryObjectGame.js';
 import {
@@ -18,11 +20,13 @@ import {
   publicAdventureState,
   startTextAdventure,
 } from './textAdventureGame.js';
+import { mixPotion, POTION_INGREDIENTS } from './potionLabGame.js';
 import { generateQuestions, generateTopics } from './wrongAnswersGame.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const publicDir = path.join(rootDir, 'public');
+const threeBuildDir = path.join(rootDir, 'node_modules', 'three', 'build');
 const sessions = new Map();
 
 const contentTypes = {
@@ -155,9 +159,10 @@ async function routeApi(req, res, url) {
     const answer = await answerMysteryQuestion(llmClient, game, payload.question);
     game.questionsRemaining = Math.max(0, game.questionsRemaining - 1);
     game.solved = answer.solved;
+    const publicAnswer = revealMysteryAnswerWhenDone(game, answer);
     game.history.push({
       question: String(payload.question ?? '').trim().slice(0, 180),
-      answer: answer.answer,
+      answer: publicAnswer,
       answerType: answer.answerType,
       solved: answer.solved,
     });
@@ -195,12 +200,56 @@ async function routeApi(req, res, url) {
     return;
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/games/potion-lab/ingredients') {
+    await requireUser(req);
+    sendJson(res, 200, { ingredients: POTION_INGREDIENTS });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/games/potion-lab/mix') {
+    await requireUser(req);
+    const payload = await readJsonBody(req);
+    const potion = await mixPotion(llmClient, { ingredients: payload.ingredients });
+    sendJson(res, 200, { potion });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/games/constellation-stories/themes') {
+    await requireUser(req);
+    sendJson(res, 200, { themes: CONSTELLATION_THEMES });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/games/constellation-stories/story') {
+    await requireUser(req);
+    const payload = await readJsonBody(req);
+    const story = await createConstellationStory(llmClient, payload);
+    sendJson(res, 200, { story });
+    return;
+  }
+
   sendJson(res, 404, { error: 'Not found.' });
 }
 
 async function serveStatic(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     sendText(res, 405, 'Method not allowed.');
+    return;
+  }
+
+  if (url.pathname.startsWith('/vendor/') && url.pathname.endsWith('.js')) {
+    const vendorFile = path.normalize(path.join(threeBuildDir, path.basename(url.pathname)));
+    if (!vendorFile.startsWith(threeBuildDir)) {
+      sendText(res, 403, 'Forbidden.');
+      return;
+    }
+
+    const body = await readFile(vendorFile);
+    res.writeHead(200, {
+      'Content-Type': contentTypes['.js'],
+      'Cache-Control': 'no-store',
+    });
+    res.end(req.method === 'HEAD' ? undefined : body);
     return;
   }
 

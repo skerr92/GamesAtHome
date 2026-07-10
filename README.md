@@ -7,13 +7,25 @@ GamesAtHome is a locally hosted web app for digital family game night. It is mea
 1. Install Node.js 22 or newer.
 2. Copy `secrets.local.example.json` to `secrets.local.json`.
 3. Set `LLM_ENDPOINT` and `MODEL_NAME` for your local or reachable LLM.
-4. Run the app:
+4. Install dependencies:
+
+```sh
+npm install
+```
+
+5. Run the app:
 
 ```sh
 npm start
 ```
 
 Open `http://localhost:5177`.
+
+To start it as a background process with output written to `logs/games-at-home.log`:
+
+```sh
+npm run start:bg
+```
 
 ## Accounts
 
@@ -30,3 +42,7 @@ Wrong Answers Only starts by asking the configured model for 3-4 broad kid-frien
 Mystery Object asks the model to choose a familiar secret object, then keeps that object on the server while players ask yes-or-no questions. The object is only revealed when players guess it or run out of questions.
 
 Text Adventure lets players choose a kid-friendly theme, name an adventurer, pick what kind of character they are, and guide a short interactive story through two choices at a time.
+
+Potion Lab uses Three.js for an animated cauldron. Players choose 2 or 3 whimsical ingredients, then the model invents a short kid-friendly potion name, pretend effect, and reveal.
+
+Constellation Stories uses Three.js for an interactive night sky. Players connect 3 to 7 stars, choose a broad kid-friendly theme, and the model turns the shape into a short constellation story.

@@ -5,6 +5,7 @@ import {
   normalizeMysteryAnswer,
   normalizeMysteryObject,
   publicMysteryState,
+  revealMysteryAnswerWhenDone,
   startMysteryObject,
 } from '../src/mysteryObjectGame.js';
 
@@ -114,5 +115,24 @@ test('normalizeMysteryObject replaces clues that reveal the object', () => {
       openingClue: 'This ball is kicked outside.',
     }).openingClue,
     'It belongs in the category "Toys and games". Ask yes-or-no questions to narrow it down.',
+  );
+});
+
+test('revealMysteryAnswerWhenDone appends the object only after questions run out', () => {
+  const game = {
+    object: 'soccer ball',
+    questionsRemaining: 1,
+  };
+  const answer = {
+    answer: 'No, it is not usually found in a kitchen.',
+    solved: false,
+  };
+
+  assert.equal(revealMysteryAnswerWhenDone(game, answer), 'No, it is not usually found in a kitchen.');
+
+  game.questionsRemaining = 0;
+  assert.equal(
+    revealMysteryAnswerWhenDone(game, answer),
+    'No, it is not usually found in a kitchen. The mystery object was soccer ball.',
   );
 });

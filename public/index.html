@@ -65,6 +65,18 @@
           <p>Choose a theme, name an adventurer, and guide a kid-friendly story one choice at a time.</p>
           <button class="primary-action" id="start-adventure-button" type="button">Start game</button>
         </div>
+        <div class="game-card">
+          <p class="eyebrow">Fourth game</p>
+          <h3>Potion Lab</h3>
+          <p>Pick magical ingredients, watch the cauldron swirl, and reveal a brand-new pretend potion.</p>
+          <button class="primary-action" id="start-potion-button" type="button">Start game</button>
+        </div>
+        <div class="game-card">
+          <p class="eyebrow">Fifth game</p>
+          <h3>Constellation Stories</h3>
+          <p>Connect stars into a shape and turn the night sky into a short family story.</p>
+          <button class="primary-action" id="start-constellation-button" type="button">Start game</button>
+        </div>
         <button class="secondary-action" id="logout-button" type="button">Log out</button>
       </section>
 
@@ -178,6 +190,55 @@
           <div class="game-actions mystery-actions">
             <button class="secondary-action" id="adventure-home-button" type="button">Home</button>
             <button class="primary-action" id="adventure-new-button" type="button">New adventure</button>
+          </div>
+        </div>
+
+        <div class="potion-lab-view" id="potion-lab-view" hidden>
+          <div class="question-header">
+            <div>
+              <p class="eyebrow">Potion Lab</p>
+              <h2>Choose 2 or 3 ingredients</h2>
+            </div>
+            <p class="counter" id="potion-counter">0 / 3</p>
+          </div>
+          <div class="potion-stage">
+            <canvas id="potion-canvas" aria-label="Animated magical cauldron"></canvas>
+          </div>
+          <div class="potion-controls">
+            <div class="ingredient-grid" id="ingredient-grid"></div>
+            <div class="potion-result-panel">
+              <p class="reveal-copy" id="potion-result" aria-live="polite">Pick ingredients from the shelf.</p>
+              <div class="game-actions mystery-actions">
+                <button class="secondary-action" id="potion-home-button" type="button">Home</button>
+                <button class="primary-action" id="potion-mix-button" type="button" disabled>Mix potion</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="constellation-view" id="constellation-view" hidden>
+          <div class="question-header">
+            <div>
+              <p class="eyebrow">Constellation Stories</p>
+              <h2>Connect 3 to 7 stars</h2>
+            </div>
+            <p class="counter" id="constellation-counter">0 / 7</p>
+          </div>
+          <div class="constellation-stage">
+            <canvas id="constellation-canvas" aria-label="Interactive star field"></canvas>
+          </div>
+          <div class="constellation-controls">
+            <div class="topic-grid constellation-theme-grid" id="constellation-theme-grid"></div>
+            <div class="constellation-result-panel">
+              <h3 id="constellation-title">Waiting for stars</h3>
+              <p class="constellation-story" id="constellation-story" aria-live="polite">Pick a theme and draw a shape in the sky.</p>
+              <p class="reveal-copy" id="constellation-message"></p>
+              <div class="game-actions">
+                <button class="secondary-action" id="constellation-home-button" type="button">Home</button>
+                <button class="secondary-action" id="constellation-clear-button" type="button">Clear stars</button>
+                <button class="primary-action" id="constellation-story-button" type="button" disabled>Tell story</button>
+              </div>
+            </div>
           </div>
         </div>
 

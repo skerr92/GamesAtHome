@@ -1,5 +1,6 @@
 secrets.local.json
 secrets.local
 data/*.local.json
+logs/
 node_modules/
 .DS_Store
