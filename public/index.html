@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GamesAtHome</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="top-nav">
+      <a class="app-name" href="/" aria-label="GamesAtHome home">GamesAtHome</a>
+      <div class="nav-meta">
+        <span class="status-strip" id="status-strip">Checking local setup...</span>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="auth-panel" aria-label="Account access">
+        <div class="tabs" role="tablist" aria-label="Account actions">
+          <button class="tab is-active" id="register-tab" type="button" data-mode="register">Register</button>
+          <button class="tab" id="login-tab" type="button" data-mode="login">Log in</button>
+        </div>
+
+        <form id="auth-form">
+          <label>
+            <span>Display name</span>
+            <input id="display-name" name="displayName" autocomplete="name" maxlength="60">
+          </label>
+
+          <label>
+            <span>Username</span>
+            <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="32">
+          </label>
+
+          <label>
+            <span>Password</span>
+            <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8">
+          </label>
+
+          <button class="primary-action" id="submit-button" type="submit">Create account</button>
+          <p class="form-note" id="form-note">The first account registered on this computer becomes the admin.</p>
+          <p class="message" id="message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="home-panel" id="home-panel" hidden>
+        <p class="eyebrow">Signed in</p>
+        <h2 id="welcome-heading">Welcome</h2>
+        <p id="role-copy"></p>
+        <div class="game-card">
+          <p class="eyebrow">First game</p>
+          <h3>Wrong Answers Only</h3>
+          <p>Pick a real topic, read the prompt, and find the one answer that is false.</p>
+          <button class="primary-action" id="start-game-button" type="button">Start game</button>
+        </div>
+        <div class="game-card">
+          <p class="eyebrow">Second game</p>
+          <h3>Mystery Object</h3>
+          <p>Ask yes-or-no questions to discover the secret object before your questions run out.</p>
+          <button class="primary-action" id="start-mystery-button" type="button">Start game</button>
+        </div>
+        <div class="game-card">
+          <p class="eyebrow">Third game</p>
+          <h3>Text Adventure</h3>
+          <p>Choose a theme, name an adventurer, and guide a kid-friendly story one choice at a time.</p>
+          <button class="primary-action" id="start-adventure-button" type="button">Start game</button>
+        </div>
+        <button class="secondary-action" id="logout-button" type="button">Log out</button>
+      </section>
+
+      <section class="game-panel" id="game-panel" hidden>
+        <div class="loading-view" id="loading-view" hidden>
+          <div class="wheel" aria-hidden="true"></div>
+          <p id="loading-copy">loading...</p>
+        </div>
+
+        <div class="topics-view" id="topics-view" hidden>
+          <p class="eyebrow">Choose a topic</p>
+          <h2>Wrong Answers Only</h2>
+          <div class="topic-grid" id="topic-grid"></div>
+        </div>
+
+        <div class="questions-view" id="questions-view" hidden>
+          <div class="question-header">
+            <div>
+              <p class="eyebrow" id="topic-label"></p>
+              <h2 id="question-title"></h2>
+            </div>
+            <div class="question-meta">
+              <p class="timer" id="question-timer">60s</p>
+              <p class="counter" id="question-counter"></p>
+            </div>
+          </div>
+          <ol class="answers-list" id="answers-list"></ol>
+          <p class="reveal-copy" id="reveal-copy" aria-live="polite"></p>
+          <p class="question-status" id="question-status" role="status" aria-live="polite"></p>
+          <div class="game-actions">
+            <button class="secondary-action" id="back-home-button" type="button">Home</button>
+            <button class="secondary-action" id="reveal-answer-button" type="button">Reveal answer</button>
+            <button class="primary-action" id="next-question-button" type="button">Next question</button>
+          </div>
+        </div>
+
+        <div class="mystery-setup-view" id="mystery-setup-view" hidden>
+          <p class="eyebrow">Choose a category</p>
+          <h2>Mystery Object</h2>
+          <div class="topic-grid" id="mystery-category-grid">
+            <button class="topic-button" type="button" data-category="Surprise me">Surprise me</button>
+            <button class="topic-button" type="button" data-category="Animals">Animals</button>
+            <button class="topic-button" type="button" data-category="Food">Food</button>
+            <button class="topic-button" type="button" data-category="Household things">Household things</button>
+            <button class="topic-button" type="button" data-category="Nature">Nature</button>
+            <button class="topic-button" type="button" data-category="Toys and games">Toys and games</button>
+          </div>
+        </div>
+
+        <div class="mystery-play-view" id="mystery-play-view" hidden>
+          <div class="question-header">
+            <div>
+              <p class="eyebrow" id="mystery-category-label"></p>
+              <h2>Mystery Object</h2>
+            </div>
+            <p class="counter" id="mystery-counter"></p>
+          </div>
+          <p class="mystery-clue" id="mystery-clue"></p>
+          <ol class="mystery-history" id="mystery-history"></ol>
+          <form class="mystery-form" id="mystery-form">
+            <label>
+              <span>Ask a yes-or-no question, or make a guess</span>
+              <input id="mystery-question" name="question" maxlength="180" autocomplete="off" required>
+            </label>
+            <button class="primary-action" id="mystery-ask-button" type="submit">Ask</button>
+          </form>
+          <p class="reveal-copy" id="mystery-result" aria-live="polite"></p>
+          <div class="game-actions mystery-actions">
+            <button class="secondary-action" id="mystery-home-button" type="button">Home</button>
+            <button class="primary-action" id="mystery-new-button" type="button">New mystery</button>
+          </div>
+        </div>
+
+        <div class="adventure-setup-view" id="adventure-setup-view" hidden>
+          <p class="eyebrow">Choose a theme</p>
+          <h2>Text Adventure</h2>
+          <form class="adventure-setup-form" id="adventure-setup-form">
+            <div class="topic-grid adventure-theme-grid" id="adventure-theme-grid">
+              <button class="topic-button" type="button" data-theme="Enchanted forest">Enchanted forest</button>
+              <button class="topic-button" type="button" data-theme="Space rescue">Space rescue</button>
+              <button class="topic-button" type="button" data-theme="Undersea kingdom">Undersea kingdom</button>
+              <button class="topic-button" type="button" data-theme="Dinosaur island">Dinosaur island</button>
+              <button class="topic-button" type="button" data-theme="Tiny heroes">Tiny heroes</button>
+            </div>
+            <input id="adventure-theme" name="theme" type="hidden" value="Enchanted forest">
+            <div class="adventure-fields">
+              <label>
+                <span>Adventurer name</span>
+                <input id="adventure-name" name="adventurerName" maxlength="40" autocomplete="off" required>
+              </label>
+              <label>
+                <span>Kind of character</span>
+                <input id="adventure-character" name="characterType" maxlength="60" autocomplete="off" placeholder="brave mapmaker" required>
+              </label>
+            </div>
+            <button class="primary-action" id="adventure-start-button" type="submit">Begin adventure</button>
+          </form>
+        </div>
+
+        <div class="adventure-play-view" id="adventure-play-view" hidden>
+          <div class="question-header">
+            <div>
+              <p class="eyebrow" id="adventure-theme-label"></p>
+              <h2 id="adventure-title">Text Adventure</h2>
+            </div>
+            <p class="counter" id="adventure-counter"></p>
+          </div>
+          <p class="adventure-story" id="adventure-story"></p>
+          <div class="adventure-choices" id="adventure-choices"></div>
+          <p class="reveal-copy" id="adventure-result" aria-live="polite"></p>
+          <div class="game-actions mystery-actions">
+            <button class="secondary-action" id="adventure-home-button" type="button">Home</button>
+            <button class="primary-action" id="adventure-new-button" type="button">New adventure</button>
+          </div>
+        </div>
+
+        <div class="game-error" id="game-error" hidden>
+          <p class="message" id="game-message" role="status" aria-live="polite"></p>
+          <button class="secondary-action" id="error-home-button" type="button">Home</button>
+        </div>
+      </section>
+    </main>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

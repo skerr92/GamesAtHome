@@ -1,2 +1,32 @@
 # GamesAtHome
-Games at home repo. It's a web app you can cast to your TV. Connects to an LLM end point for LLM generated text games.
+
+GamesAtHome is a locally hosted web app for digital family game night. It is meant to run on a home computer or laptop, cast nicely to a TV, and support games that can use an LLM endpoint for fresh prompts, stories, clues, and twists.
+
+## Start Locally
+
+1. Install Node.js 22 or newer.
+2. Copy `secrets.local.example.json` to `secrets.local.json`.
+3. Set `LLM_ENDPOINT` and `MODEL_NAME` for your local or reachable LLM.
+4. Run the app:
+
+```sh
+npm start
+```
+
+Open `http://localhost:5177`.
+
+## Accounts
+
+If there are no local accounts yet, the first registered account becomes the `admin`. Every later registration becomes a `user`.
+
+Local accounts are stored in `data/accounts.local.json`. Local secrets are stored in `secrets.local.json`. Both files are ignored by git.
+
+See [Getting Started](docs/getting-started.md) for the full setup notes.
+
+## Games
+
+Wrong Answers Only starts by asking the configured model for 3-4 broad kid-friendly topics. After a topic is selected, it builds 2-4 questions through smaller model calls: facts or subtopics first, one prompt per fact, then four plausible lettered answers where exactly one is false. If a topic cannot produce at least 2 playable questions, the backend pivots to a related topic.
+
+Mystery Object asks the model to choose a familiar secret object, then keeps that object on the server while players ask yes-or-no questions. The object is only revealed when players guess it or run out of questions.
+
+Text Adventure lets players choose a kid-friendly theme, name an adventurer, pick what kind of character they are, and guide a short interactive story through two choices at a time.

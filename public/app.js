@@ -1,0 +1,702 @@
+const state = {
+  mode: 'register',
+  status: null,
+  game: null,
+  mystery: null,
+  adventure: null,
+  questionIndex: 0,
+  loadingMoreQuestions: false,
+  timerId: null,
+};
+
+const QUESTION_SECONDS = 60;
+
+const authPanel = document.querySelector('.auth-panel');
+const homePanel = document.querySelector('#home-panel');
+const gamePanel = document.querySelector('#game-panel');
+const form = document.querySelector('#auth-form');
+const displayNameField = document.querySelector('#display-name');
+const usernameField = document.querySelector('#username');
+const passwordField = document.querySelector('#password');
+const message = document.querySelector('#message');
+const statusStrip = document.querySelector('#status-strip');
+const submitButton = document.querySelector('#submit-button');
+const formNote = document.querySelector('#form-note');
+const welcomeHeading = document.querySelector('#welcome-heading');
+const roleCopy = document.querySelector('#role-copy');
+const logoutButton = document.querySelector('#logout-button');
+const tabs = Array.from(document.querySelectorAll('.tab'));
+const startGameButton = document.querySelector('#start-game-button');
+const startMysteryButton = document.querySelector('#start-mystery-button');
+const startAdventureButton = document.querySelector('#start-adventure-button');
+const loadingView = document.querySelector('#loading-view');
+const loadingCopy = document.querySelector('#loading-copy');
+const topicsView = document.querySelector('#topics-view');
+const topicGrid = document.querySelector('#topic-grid');
+const questionsView = document.querySelector('#questions-view');
+const topicLabel = document.querySelector('#topic-label');
+const questionTitle = document.querySelector('#question-title');
+const questionCounter = document.querySelector('#question-counter');
+const questionTimer = document.querySelector('#question-timer');
+const answersList = document.querySelector('#answers-list');
+const revealCopy = document.querySelector('#reveal-copy');
+const questionStatus = document.querySelector('#question-status');
+const nextQuestionButton = document.querySelector('#next-question-button');
+const revealAnswerButton = document.querySelector('#reveal-answer-button');
+const backHomeButton = document.querySelector('#back-home-button');
+const errorHomeButton = document.querySelector('#error-home-button');
+const gameError = document.querySelector('#game-error');
+const gameMessage = document.querySelector('#game-message');
+const mysterySetupView = document.querySelector('#mystery-setup-view');
+const mysteryPlayView = document.querySelector('#mystery-play-view');
+const mysteryCategoryGrid = document.querySelector('#mystery-category-grid');
+const mysteryCategoryLabel = document.querySelector('#mystery-category-label');
+const mysteryCounter = document.querySelector('#mystery-counter');
+const mysteryClue = document.querySelector('#mystery-clue');
+const mysteryHistory = document.querySelector('#mystery-history');
+const mysteryForm = document.querySelector('#mystery-form');
+const mysteryQuestion = document.querySelector('#mystery-question');
+const mysteryAskButton = document.querySelector('#mystery-ask-button');
+const mysteryResult = document.querySelector('#mystery-result');
+const mysteryHomeButton = document.querySelector('#mystery-home-button');
+const mysteryNewButton = document.querySelector('#mystery-new-button');
+const adventureSetupView = document.querySelector('#adventure-setup-view');
+const adventurePlayView = document.querySelector('#adventure-play-view');
+const adventureSetupForm = document.querySelector('#adventure-setup-form');
+const adventureThemeGrid = document.querySelector('#adventure-theme-grid');
+const adventureTheme = document.querySelector('#adventure-theme');
+const adventureName = document.querySelector('#adventure-name');
+const adventureCharacter = document.querySelector('#adventure-character');
+const adventureStartButton = document.querySelector('#adventure-start-button');
+const adventureThemeLabel = document.querySelector('#adventure-theme-label');
+const adventureTitle = document.querySelector('#adventure-title');
+const adventureCounter = document.querySelector('#adventure-counter');
+const adventureStory = document.querySelector('#adventure-story');
+const adventureChoices = document.querySelector('#adventure-choices');
+const adventureResult = document.querySelector('#adventure-result');
+const adventureHomeButton = document.querySelector('#adventure-home-button');
+const adventureNewButton = document.querySelector('#adventure-new-button');
+
+await refreshStatus();
+await refreshSession();
+
+tabs.forEach((tab) => {
+  tab.addEventListener('click', () => setMode(tab.dataset.mode));
+});
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  message.textContent = '';
+  submitButton.disabled = true;
+
+  try {
+    const endpoint = state.mode === 'register' ? '/api/register' : '/api/login';
+    const body = {
+      username: usernameField.value,
+      password: passwordField.value,
+    };
+
+    if (state.mode === 'register') {
+      body.displayName = displayNameField.value;
+    }
+
+    const result = await api(endpoint, { method: 'POST', body });
+    form.reset();
+    await refreshStatus();
+    showHome(result.user);
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+logoutButton.addEventListener('click', async () => {
+  await api('/api/logout', { method: 'POST' });
+  stopQuestionTimer();
+  showAuth();
+});
+
+startGameButton.addEventListener('click', startWrongAnswersOnly);
+startMysteryButton.addEventListener('click', showMysterySetup);
+startAdventureButton.addEventListener('click', showAdventureSetup);
+mysteryCategoryGrid.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-category]');
+  if (button) {
+    void startMysteryObject(button.dataset.category);
+  }
+});
+mysteryForm.addEventListener('submit', askMysteryQuestion);
+mysteryHomeButton.addEventListener('click', showHomeFromGame);
+mysteryNewButton.addEventListener('click', showMysterySetup);
+adventureThemeGrid.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-theme]');
+  if (button) {
+    selectAdventureTheme(button.dataset.theme);
+  }
+});
+adventureSetupForm.addEventListener('submit', startTextAdventure);
+adventureChoices.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-choice-id]');
+  if (button) {
+    void chooseAdventureAction(button.dataset.choiceId);
+  }
+});
+adventureHomeButton.addEventListener('click', showHomeFromGame);
+adventureNewButton.addEventListener('click', showAdventureSetup);
+revealAnswerButton.addEventListener('click', () => {
+  const question = state.game?.questions[state.questionIndex];
+  if (question) {
+    revealAnswer(question);
+  }
+});
+nextQuestionButton.addEventListener('click', async () => {
+  if (!state.game) {
+    return;
+  }
+
+  if (state.questionIndex >= state.game.questions.length - 1) {
+    await loadMoreQuestions();
+    if (state.questionIndex >= state.game.questions.length - 1) {
+      return;
+    }
+  }
+
+  state.questionIndex += 1;
+  renderQuestion();
+});
+backHomeButton.addEventListener('click', () => {
+  showHomeFromGame();
+});
+errorHomeButton.addEventListener('click', () => {
+  showHomeFromGame();
+});
+
+function showHomeFromGame() {
+  stopQuestionTimer();
+  gamePanel.hidden = true;
+  homePanel.hidden = false;
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  tabs.forEach((tab) => tab.classList.toggle('is-active', tab.dataset.mode === mode));
+
+  const isRegister = mode === 'register';
+  displayNameField.closest('label').hidden = !isRegister;
+  displayNameField.disabled = !isRegister;
+  passwordField.autocomplete = isRegister ? 'new-password' : 'current-password';
+  submitButton.textContent = isRegister ? 'Create account' : 'Log in';
+  formNote.textContent = isRegister
+    ? state.status?.registrationMode === 'first-admin'
+      ? 'The first account registered on this computer becomes the admin.'
+      : 'New accounts are created as users.'
+    : 'Use an account registered on this computer.';
+  message.textContent = '';
+}
+
+async function refreshStatus() {
+  state.status = await api('/api/status');
+  const copy = state.status.registrationMode === 'first-admin'
+    ? 'Ready for first admin setup'
+    : 'Ready to log in';
+  statusStrip.textContent = copy;
+  setMode(state.status.registrationMode === 'first-admin' ? 'register' : state.mode);
+}
+
+async function refreshSession() {
+  const { user } = await api('/api/me');
+  if (user) {
+    showHome(user);
+  }
+}
+
+function showHome(user) {
+  stopQuestionTimer();
+  authPanel.hidden = true;
+  homePanel.hidden = false;
+  gamePanel.hidden = true;
+  statusStrip.textContent = `Signed in as ${user.displayName}`;
+  welcomeHeading.textContent = `Welcome, ${user.displayName}`;
+  roleCopy.textContent = user.role === 'admin'
+    ? 'You are the local admin for this GamesAtHome table.'
+    : 'You are ready to join the next game night.';
+}
+
+function showAuth() {
+  stopQuestionTimer();
+  authPanel.hidden = false;
+  homePanel.hidden = true;
+  gamePanel.hidden = true;
+  void refreshStatus();
+}
+
+async function startWrongAnswersOnly() {
+  homePanel.hidden = true;
+  gamePanel.hidden = false;
+  showLoading('loading...');
+  gameMessage.textContent = '';
+
+  try {
+    const { topics } = await api('/api/games/wrong-answers-only/topics', { method: 'POST' });
+    renderTopics(topics);
+  } catch (error) {
+    showGameError(error.message);
+  }
+}
+
+function showLoading(copy) {
+  loadingCopy.textContent = copy;
+  loadingView.hidden = false;
+  topicsView.hidden = true;
+  questionsView.hidden = true;
+  mysterySetupView.hidden = true;
+  mysteryPlayView.hidden = true;
+  adventureSetupView.hidden = true;
+  adventurePlayView.hidden = true;
+  gameError.hidden = true;
+}
+
+function renderTopics(topics) {
+  loadingView.hidden = true;
+  topicsView.hidden = false;
+  questionsView.hidden = true;
+  mysterySetupView.hidden = true;
+  mysteryPlayView.hidden = true;
+  adventureSetupView.hidden = true;
+  adventurePlayView.hidden = true;
+  gameError.hidden = true;
+  topicGrid.replaceChildren(
+    ...topics.map((topic) => {
+      const button = document.createElement('button');
+      button.className = 'topic-button';
+      button.type = 'button';
+      button.textContent = topic;
+      button.addEventListener('click', () => loadQuestions(topic));
+      return button;
+    }),
+  );
+}
+
+async function loadQuestions(topic) {
+  showLoading("We're getting your game ready!");
+  gameMessage.textContent = '';
+
+  try {
+    state.game = await api('/api/games/wrong-answers-only/questions', {
+      method: 'POST',
+      body: { topic, existingPrompts: [] },
+    });
+    initializeQuestions(state.game.questions);
+    state.questionIndex = 0;
+    state.loadingMoreQuestions = false;
+    loadingView.hidden = true;
+    questionsView.hidden = false;
+    mysterySetupView.hidden = true;
+    mysteryPlayView.hidden = true;
+    adventureSetupView.hidden = true;
+    adventurePlayView.hidden = true;
+    gameError.hidden = true;
+    renderQuestion();
+  } catch (error) {
+    showGameError(error.message);
+  }
+}
+
+function renderQuestion() {
+  stopQuestionTimer();
+  const question = state.game.questions[state.questionIndex];
+  initializeQuestion(question);
+  topicLabel.textContent = question.topic ?? state.game.topic;
+  questionTitle.textContent = question.prompt;
+  questionCounter.textContent = `${state.questionIndex + 1} / ${state.game.questions.length}`;
+  nextQuestionButton.textContent = state.questionIndex === state.game.questions.length - 1 ? 'Loading more...' : 'Next question';
+  nextQuestionButton.disabled = state.questionIndex === state.game.questions.length - 1 && state.loadingMoreQuestions;
+  revealAnswerButton.disabled = question.revealed;
+  questionStatus.textContent = state.loadingMoreQuestions ? 'Getting more questions ready...' : '';
+  revealCopy.textContent = revealText(question);
+  questionTimer.textContent = `${question.remainingSeconds}s`;
+  questionTimer.classList.toggle('is-low', question.remainingSeconds <= 10 && !question.revealed);
+  questionTimer.classList.toggle('is-done', question.revealed);
+  answersList.replaceChildren(
+    ...question.displayAnswers.map((answer, index) => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.className = 'answer-button';
+      button.type = 'button';
+      button.disabled = question.revealed;
+      button.dataset.rank = String(answer.rank);
+      button.innerHTML = '<span class="choice-letter"></span><span class="answer-text"></span>';
+      button.querySelector('.choice-letter').textContent = answerLetter(index);
+      button.querySelector('.answer-text').textContent = answer.text;
+      button.classList.toggle('is-selected', question.selectedRank === answer.rank);
+      button.classList.toggle('is-revealed', question.revealed && answer.rank === 1);
+      button.classList.toggle('is-missed', question.revealed && question.selectedRank === answer.rank && answer.rank !== 1);
+      button.addEventListener('click', () => selectAnswer(answer.rank));
+      item.append(button);
+      return item;
+    }),
+  );
+
+  if (!question.revealed) {
+    startQuestionTimer(question);
+  }
+
+  if (state.game.questions.length - state.questionIndex <= 2) {
+    void loadMoreQuestions();
+  }
+}
+
+function showGameError(copy) {
+  stopQuestionTimer();
+  loadingView.hidden = true;
+  topicsView.hidden = true;
+  questionsView.hidden = true;
+  mysterySetupView.hidden = true;
+  mysteryPlayView.hidden = true;
+  adventureSetupView.hidden = true;
+  adventurePlayView.hidden = true;
+  gameError.hidden = false;
+  gameMessage.textContent = copy;
+}
+
+function showMysterySetup() {
+  stopQuestionTimer();
+  state.mystery = null;
+  homePanel.hidden = true;
+  gamePanel.hidden = false;
+  loadingView.hidden = true;
+  topicsView.hidden = true;
+  questionsView.hidden = true;
+  mysterySetupView.hidden = false;
+  mysteryPlayView.hidden = true;
+  adventureSetupView.hidden = true;
+  adventurePlayView.hidden = true;
+  gameError.hidden = true;
+  gameMessage.textContent = '';
+}
+
+async function startMysteryObject(category) {
+  showLoading('Choosing a mystery object...');
+  gameMessage.textContent = '';
+
+  try {
+    state.mystery = await api('/api/games/mystery-object/start', {
+      method: 'POST',
+      body: { category },
+    });
+    loadingView.hidden = true;
+    mysteryPlayView.hidden = false;
+    adventureSetupView.hidden = true;
+    adventurePlayView.hidden = true;
+    gameError.hidden = true;
+    renderMysteryObject();
+  } catch (error) {
+    showGameError(error.message);
+  }
+}
+
+function showAdventureSetup() {
+  stopQuestionTimer();
+  state.adventure = null;
+  homePanel.hidden = true;
+  gamePanel.hidden = false;
+  loadingView.hidden = true;
+  topicsView.hidden = true;
+  questionsView.hidden = true;
+  mysterySetupView.hidden = true;
+  mysteryPlayView.hidden = true;
+  adventureSetupView.hidden = false;
+  adventurePlayView.hidden = true;
+  gameError.hidden = true;
+  gameMessage.textContent = '';
+  selectAdventureTheme(adventureTheme.value || 'Enchanted forest');
+  adventureName.focus();
+}
+
+function selectAdventureTheme(theme) {
+  adventureTheme.value = theme;
+  Array.from(adventureThemeGrid.querySelectorAll('[data-theme]')).forEach((button) => {
+    button.classList.toggle('is-selected', button.dataset.theme === theme);
+  });
+}
+
+async function startTextAdventure(event) {
+  event.preventDefault();
+  adventureStartButton.disabled = true;
+  showLoading('Opening your story...');
+  gameMessage.textContent = '';
+
+  try {
+    state.adventure = await api('/api/games/text-adventure/start', {
+      method: 'POST',
+      body: {
+        theme: adventureTheme.value,
+        adventurerName: adventureName.value,
+        characterType: adventureCharacter.value,
+      },
+    });
+    loadingView.hidden = true;
+    adventureSetupView.hidden = true;
+    adventurePlayView.hidden = false;
+    gameError.hidden = true;
+    renderTextAdventure();
+  } catch (error) {
+    showGameError(error.message);
+  } finally {
+    adventureStartButton.disabled = false;
+  }
+}
+
+async function chooseAdventureAction(choiceId) {
+  if (!state.adventure || state.adventure.ended) {
+    return;
+  }
+
+  setAdventureChoicesDisabled(true);
+  adventureResult.textContent = 'Turning the page...';
+
+  try {
+    state.adventure = await api('/api/games/text-adventure/choose', {
+      method: 'POST',
+      body: {
+        gameId: state.adventure.gameId,
+        choiceId,
+      },
+    });
+    renderTextAdventure();
+  } catch (error) {
+    adventureResult.textContent = error.message;
+    setAdventureChoicesDisabled(false);
+  }
+}
+
+function renderTextAdventure() {
+  const adventure = state.adventure;
+  adventureThemeLabel.textContent = adventure.theme;
+  adventureTitle.textContent = `${adventure.adventurerName} the ${adventure.characterType}`;
+  adventureCounter.textContent = adventure.ended ? 'The end' : `${adventure.turnsRemaining} turns`;
+  adventureStory.textContent = adventure.story;
+  adventureChoices.replaceChildren(
+    ...adventure.choices.map((choice) => {
+      const button = document.createElement('button');
+      button.className = 'choice-card';
+      button.type = 'button';
+      button.dataset.choiceId = choice.id;
+      button.textContent = choice.text;
+      return button;
+    }),
+  );
+  adventureResult.textContent = adventure.ended ? 'The adventure is complete.' : 'Choose what happens next.';
+}
+
+function setAdventureChoicesDisabled(disabled) {
+  Array.from(adventureChoices.querySelectorAll('button')).forEach((button) => {
+    button.disabled = disabled;
+  });
+}
+
+async function askMysteryQuestion(event) {
+  event.preventDefault();
+  if (!state.mystery || mysteryAskButton.disabled) {
+    return;
+  }
+
+  const question = mysteryQuestion.value;
+  mysteryAskButton.disabled = true;
+  mysteryResult.textContent = 'Thinking...';
+
+  try {
+    state.mystery = await api('/api/games/mystery-object/ask', {
+      method: 'POST',
+      body: {
+        gameId: state.mystery.gameId,
+        question,
+      },
+    });
+    mysteryQuestion.value = '';
+    renderMysteryObject();
+  } catch (error) {
+    mysteryResult.textContent = error.message;
+  } finally {
+    const done = state.mystery?.solved || state.mystery?.questionsRemaining <= 0;
+    mysteryAskButton.disabled = Boolean(done);
+  }
+}
+
+function renderMysteryObject() {
+  const mystery = state.mystery;
+  const done = mystery.solved || mystery.questionsRemaining <= 0;
+  mysteryCategoryLabel.textContent = mystery.category;
+  mysteryCounter.textContent = `${mystery.questionsRemaining} left`;
+  mysteryClue.textContent = mystery.openingClue;
+  mysteryHistory.replaceChildren(
+    ...mystery.history.map((entry) => {
+      const item = document.createElement('li');
+      item.className = 'mystery-entry';
+      item.innerHTML = '<span class="mystery-question"></span><span class="mystery-answer"></span>';
+      item.querySelector('.mystery-question').textContent = entry.question;
+      item.querySelector('.mystery-answer').textContent = entry.answer;
+      item.classList.toggle('is-solved', entry.solved);
+      return item;
+    }),
+  );
+  mysteryResult.textContent = mysteryResultText(mystery);
+  mysteryQuestion.disabled = done;
+  mysteryAskButton.disabled = done;
+  mysteryNewButton.textContent = done ? 'New mystery' : 'Start over';
+  if (!done) {
+    mysteryQuestion.focus();
+  }
+}
+
+function mysteryResultText(mystery) {
+  if (mystery.solved) {
+    return `You got it. The mystery object was ${mystery.object}.`;
+  }
+
+  if (mystery.questionsRemaining <= 0) {
+    return `Out of questions. The mystery object was ${mystery.object}.`;
+  }
+
+  if (mystery.history.length === 0) {
+    return 'Ask your first question.';
+  }
+
+  return 'Keep narrowing it down.';
+}
+
+async function loadMoreQuestions() {
+  if (!state.game || state.loadingMoreQuestions) {
+    return;
+  }
+
+  state.loadingMoreQuestions = true;
+  questionStatus.textContent = 'Getting more questions ready...';
+  nextQuestionButton.disabled = state.questionIndex === state.game.questions.length - 1;
+
+  try {
+    const nextBatch = await api('/api/games/wrong-answers-only/questions', {
+      method: 'POST',
+      body: {
+        topic: state.game.topic,
+        existingPrompts: state.game.questions.map((question) => question.prompt),
+      },
+    });
+    const offset = state.game.questions.length;
+    const incoming = nextBatch.questions.map((question, index) => ({
+      ...question,
+      id: `q-${offset + index + 1}`,
+    }));
+    initializeQuestions(incoming);
+    state.game.questions.push(...incoming);
+    questionStatus.textContent = '';
+  } catch (error) {
+    questionStatus.textContent = error.message;
+  } finally {
+    state.loadingMoreQuestions = false;
+    nextQuestionButton.disabled = false;
+    if (state.game) {
+      nextQuestionButton.textContent = state.questionIndex === state.game.questions.length - 1 ? 'Try again' : 'Next question';
+      questionCounter.textContent = `${state.questionIndex + 1} / ${state.game.questions.length}`;
+    }
+  }
+}
+
+function initializeQuestions(questions) {
+  questions.forEach(initializeQuestion);
+}
+
+function initializeQuestion(question) {
+  if (typeof question.remainingSeconds !== 'number') {
+    question.remainingSeconds = QUESTION_SECONDS;
+  }
+
+  question.displayAnswers ??= shuffleAnswers(question.answers);
+  question.selectedRank ??= null;
+  question.revealed ??= false;
+}
+
+function selectAnswer(rank) {
+  const question = state.game?.questions[state.questionIndex];
+  if (!question || question.revealed) {
+    return;
+  }
+
+  question.selectedRank = rank;
+  renderQuestion();
+}
+
+function startQuestionTimer(question) {
+  stopQuestionTimer();
+  state.timerId = window.setInterval(() => {
+    question.remainingSeconds = Math.max(0, question.remainingSeconds - 1);
+    questionTimer.textContent = `${question.remainingSeconds}s`;
+    questionTimer.classList.toggle('is-low', question.remainingSeconds <= 10);
+
+    if (question.remainingSeconds === 0) {
+      revealAnswer(question);
+    }
+  }, 1000);
+}
+
+function stopQuestionTimer() {
+  if (state.timerId) {
+    window.clearInterval(state.timerId);
+    state.timerId = null;
+  }
+}
+
+function revealAnswer(question) {
+  stopQuestionTimer();
+  question.revealed = true;
+  question.remainingSeconds = 0;
+  renderQuestion();
+}
+
+function revealText(question) {
+  if (!question.revealed) {
+    return question.selectedRank ? `Locked in ${selectedLetter(question)}.` : 'Pick the one false answer before time runs out.';
+  }
+
+  const rightWrongAnswer = question.displayAnswers.find((answer) => answer.rank === 1);
+  if (!rightWrongAnswer) {
+    return 'Time is up.';
+  }
+
+  return `The false answer was ${selectedLetter(question, 1)}: ${rightWrongAnswer.text}`;
+}
+
+function shuffleAnswers(answers) {
+  const shuffled = [...answers];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+
+  return shuffled;
+}
+
+function answerLetter(index) {
+  return ['A', 'B', 'C', 'D'][index] ?? '?';
+}
+
+function selectedLetter(question, rank = question.selectedRank) {
+  const index = question.displayAnswers.findIndex((answer) => answer.rank === rank);
+  return index === -1 ? 'that answer' : answerLetter(index);
+}
+
+async function api(endpoint, { method = 'GET', body } = {}) {
+  const response = await fetch(endpoint, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.error ?? 'Something went wrong.');
+  }
+
+  return result;
+}

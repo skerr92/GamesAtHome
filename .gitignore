@@ -1,0 +1,5 @@
+secrets.local.json
+secrets.local
+data/*.local.json
+node_modules/
+.DS_Store
