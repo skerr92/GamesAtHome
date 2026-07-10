@@ -8,6 +8,7 @@ const state = {
   adventure: null,
   potion: null,
   constellation: null,
+  racer: null,
   questionIndex: 0,
   loadingMoreQuestions: false,
   timerId: null,
@@ -17,6 +18,9 @@ const QUESTION_SECONDS = 60;
 const MAX_POTION_INGREDIENTS = 3;
 const MAX_CONSTELLATION_STARS = 7;
 const MIN_CONSTELLATION_STARS = 3;
+const RACE_TRACK_LENGTH = 240;
+const RACE_SPEED = 15;
+const RACE_WIDTH = 5.2;
 
 const authPanel = document.querySelector('.auth-panel');
 const homePanel = document.querySelector('#home-panel');
@@ -38,6 +42,7 @@ const startMysteryButton = document.querySelector('#start-mystery-button');
 const startAdventureButton = document.querySelector('#start-adventure-button');
 const startPotionButton = document.querySelector('#start-potion-button');
 const startConstellationButton = document.querySelector('#start-constellation-button');
+const startRacerButton = document.querySelector('#start-racer-button');
 const loadingView = document.querySelector('#loading-view');
 const loadingCopy = document.querySelector('#loading-copy');
 const topicsView = document.querySelector('#topics-view');
@@ -105,6 +110,17 @@ const constellationMessage = document.querySelector('#constellation-message');
 const constellationHomeButton = document.querySelector('#constellation-home-button');
 const constellationClearButton = document.querySelector('#constellation-clear-button');
 const constellationStoryButton = document.querySelector('#constellation-story-button');
+const racerView = document.querySelector('#racer-view');
+const racerCounter = document.querySelector('#racer-counter');
+const racerCanvas = document.querySelector('#racer-canvas');
+const racerThemeGrid = document.querySelector('#racer-theme-grid');
+const racerStatus = document.querySelector('#racer-status');
+const racerInstructions = document.querySelector('#racer-instructions');
+const racerHomeButton = document.querySelector('#racer-home-button');
+const racerTiltButton = document.querySelector('#racer-tilt-button');
+const racerResetButton = document.querySelector('#racer-reset-button');
+const racerLeftButton = document.querySelector('#racer-left-button');
+const racerRightButton = document.querySelector('#racer-right-button');
 
 await refreshStatus();
 await refreshSession();
@@ -151,6 +167,7 @@ startMysteryButton.addEventListener('click', showMysterySetup);
 startAdventureButton.addEventListener('click', showAdventureSetup);
 startPotionButton.addEventListener('click', showPotionLab);
 startConstellationButton.addEventListener('click', showConstellationStories);
+startRacerButton.addEventListener('click', showMotionRacer);
 mysteryCategoryGrid.addEventListener('click', (event) => {
   const button = event.target.closest('[data-category]');
   if (button) {
@@ -195,6 +212,23 @@ constellationThemeGrid.addEventListener('click', (event) => {
   }
 });
 constellationCanvas.addEventListener('pointerdown', handleConstellationPointer);
+racerHomeButton.addEventListener('click', showHomeFromGame);
+racerTiltButton.addEventListener('click', enableRacerTilt);
+racerResetButton.addEventListener('click', resetMotionRace);
+racerThemeGrid.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-racer-theme]');
+  if (button) {
+    selectRacerTheme(button.dataset.racerTheme);
+  }
+});
+racerLeftButton.addEventListener('pointerdown', () => setRacerTouchSteer(-1));
+racerLeftButton.addEventListener('pointerup', () => setRacerTouchSteer(0));
+racerLeftButton.addEventListener('pointercancel', () => setRacerTouchSteer(0));
+racerRightButton.addEventListener('pointerdown', () => setRacerTouchSteer(1));
+racerRightButton.addEventListener('pointerup', () => setRacerTouchSteer(0));
+racerRightButton.addEventListener('pointercancel', () => setRacerTouchSteer(0));
+window.addEventListener('keydown', handleRacerKeyDown);
+window.addEventListener('keyup', handleRacerKeyUp);
 revealAnswerButton.addEventListener('click', () => {
   const question = state.game?.questions[state.questionIndex];
   if (question) {
@@ -225,6 +259,7 @@ errorHomeButton.addEventListener('click', () => {
 
 function showHomeFromGame() {
   stopQuestionTimer();
+  stopMotionRacer();
   gamePanel.hidden = true;
   homePanel.hidden = false;
 }
@@ -264,6 +299,7 @@ async function refreshSession() {
 
 function showHome(user) {
   stopQuestionTimer();
+  stopMotionRacer();
   authPanel.hidden = true;
   homePanel.hidden = false;
   gamePanel.hidden = true;
@@ -276,6 +312,7 @@ function showHome(user) {
 
 function showAuth() {
   stopQuestionTimer();
+  stopMotionRacer();
   authPanel.hidden = false;
   homePanel.hidden = true;
   gamePanel.hidden = true;
@@ -307,6 +344,7 @@ function showLoading(copy) {
   adventurePlayView.hidden = true;
   potionLabView.hidden = true;
   constellationView.hidden = true;
+  racerView.hidden = true;
   gameError.hidden = true;
 }
 
@@ -320,6 +358,7 @@ function renderTopics(topics) {
   adventurePlayView.hidden = true;
   potionLabView.hidden = true;
   constellationView.hidden = true;
+  racerView.hidden = true;
   gameError.hidden = true;
   topicGrid.replaceChildren(
     ...topics.map((topic) => {
@@ -353,6 +392,7 @@ async function loadQuestions(topic) {
     adventurePlayView.hidden = true;
     potionLabView.hidden = true;
     constellationView.hidden = true;
+    racerView.hidden = true;
     gameError.hidden = true;
     renderQuestion();
   } catch (error) {
@@ -415,6 +455,7 @@ function showGameError(copy) {
   adventurePlayView.hidden = true;
   potionLabView.hidden = true;
   constellationView.hidden = true;
+  racerView.hidden = true;
   gameError.hidden = false;
   gameMessage.textContent = copy;
 }
@@ -433,6 +474,7 @@ function showMysterySetup() {
   adventurePlayView.hidden = true;
   potionLabView.hidden = true;
   constellationView.hidden = true;
+  racerView.hidden = true;
   gameError.hidden = true;
   gameMessage.textContent = '';
 }
@@ -452,6 +494,7 @@ async function startMysteryObject(category) {
     adventurePlayView.hidden = true;
     potionLabView.hidden = true;
     constellationView.hidden = true;
+    racerView.hidden = true;
     gameError.hidden = true;
     renderMysteryObject();
   } catch (error) {
@@ -473,6 +516,7 @@ function showAdventureSetup() {
   adventurePlayView.hidden = true;
   potionLabView.hidden = true;
   constellationView.hidden = true;
+  racerView.hidden = true;
   gameError.hidden = true;
   gameMessage.textContent = '';
   selectAdventureTheme(adventureTheme.value || 'Enchanted forest');
@@ -506,6 +550,7 @@ async function startTextAdventure(event) {
     adventurePlayView.hidden = false;
     potionLabView.hidden = true;
     constellationView.hidden = true;
+    racerView.hidden = true;
     gameError.hidden = true;
     renderTextAdventure();
   } catch (error) {
@@ -587,6 +632,7 @@ async function showPotionLab() {
   adventurePlayView.hidden = true;
   potionLabView.hidden = false;
   constellationView.hidden = true;
+  racerView.hidden = true;
   gameError.hidden = true;
   potionResult.textContent = 'Loading the ingredient shelf...';
   potionCompanionStatus.textContent = 'The lab frog is waiting patiently.';
@@ -979,6 +1025,439 @@ function createPotionReaction(potion) {
   return reactions[hash % reactions.length];
 }
 
+async function showMotionRacer() {
+  stopQuestionTimer();
+  state.racer = {
+    themes: [],
+    theme: null,
+    scene: state.racer?.scene ?? null,
+    selectedThemeId: state.racer?.selectedThemeId ?? null,
+    running: false,
+    finished: false,
+    distance: 0,
+    kartX: 0,
+    tiltX: 0,
+    keyX: 0,
+    touchX: 0,
+    obstacles: [],
+    penaltyUntil: 0,
+    lastFrameAt: performance.now(),
+    animationId: state.racer?.animationId ?? null,
+    tiltEnabled: state.racer?.tiltEnabled ?? false,
+  };
+  homePanel.hidden = true;
+  gamePanel.hidden = false;
+  loadingView.hidden = true;
+  topicsView.hidden = true;
+  questionsView.hidden = true;
+  mysterySetupView.hidden = true;
+  mysteryPlayView.hidden = true;
+  adventureSetupView.hidden = true;
+  adventurePlayView.hidden = true;
+  potionLabView.hidden = true;
+  constellationView.hidden = true;
+  racerView.hidden = false;
+  gameError.hidden = true;
+  racerStatus.textContent = 'Loading race tracks...';
+  racerInstructions.textContent = 'Pick a track, then race to the finish. On iPad, tap Enable tilt to steer by leaning.';
+  racerTiltButton.disabled = state.racer.tiltEnabled;
+
+  try {
+    const { themes } = await api('/api/games/motion-racer/themes');
+    state.racer.themes = themes;
+    state.racer.theme = themes.find((theme) => theme.id === state.racer.selectedThemeId) ?? themes[0];
+    state.racer.selectedThemeId = state.racer.theme.id;
+    renderMotionRacerThemes();
+    initMotionRacerScene();
+    resetMotionRace();
+  } catch (error) {
+    showGameError(error.message);
+  }
+}
+
+function renderMotionRacerThemes() {
+  racerThemeGrid.replaceChildren(
+    ...state.racer.themes.map((theme) => {
+      const button = document.createElement('button');
+      button.className = 'topic-button';
+      button.type = 'button';
+      button.dataset.racerTheme = theme.id;
+      button.classList.toggle('is-selected', theme.id === state.racer.selectedThemeId);
+      button.textContent = theme.name;
+      return button;
+    }),
+  );
+}
+
+function selectRacerTheme(themeId) {
+  if (!state.racer) {
+    return;
+  }
+
+  state.racer.theme = state.racer.themes.find((theme) => theme.id === themeId) ?? state.racer.themes[0];
+  state.racer.selectedThemeId = state.racer.theme.id;
+  renderMotionRacerThemes();
+  applyRacerTheme();
+  resetMotionRace();
+}
+
+function resetMotionRace() {
+  if (!state.racer?.theme) {
+    return;
+  }
+
+  state.racer.running = true;
+  state.racer.finished = false;
+  state.racer.distance = 0;
+  state.racer.kartX = 0;
+  state.racer.keyX = 0;
+  state.racer.touchX = 0;
+  state.racer.penaltyUntil = 0;
+  state.racer.lastFrameAt = performance.now();
+  state.racer.obstacles = createRacerObstacles(state.racer.theme.id);
+  racerCounter.textContent = '0%';
+  racerStatus.textContent = `${state.racer.theme.name}: lean, tap, or use arrow keys to steer.`;
+  racerResetButton.textContent = 'Race again';
+  applyRacerTheme();
+  updateMotionRacerScene();
+  if (!state.racer.animationId) {
+    state.racer.animationId = window.requestAnimationFrame(animateMotionRacer);
+  }
+}
+
+async function enableRacerTilt() {
+  if (!state.racer) {
+    return;
+  }
+
+  try {
+    if (globalThis.DeviceOrientationEvent?.requestPermission) {
+      const permission = await globalThis.DeviceOrientationEvent.requestPermission();
+      if (permission !== 'granted') {
+        racerInstructions.textContent = 'Tilt permission was not granted. Touch buttons and arrow keys still work.';
+        return;
+      }
+    }
+
+    window.addEventListener('deviceorientation', handleRacerTilt);
+    state.racer.tiltEnabled = true;
+    racerTiltButton.disabled = true;
+    racerInstructions.textContent = 'Tilt steering is on. Hold the iPad like a steering wheel and lean gently.';
+  } catch (error) {
+    racerInstructions.textContent = 'Tilt steering is not available here. Touch buttons and arrow keys still work.';
+  }
+}
+
+function handleRacerTilt(event) {
+  if (!state.racer?.tiltEnabled) {
+    return;
+  }
+
+  const rawTilt = Number.isFinite(event.gamma) ? event.gamma : 0;
+  state.racer.tiltX = clamp(rawTilt / 24, -1, 1);
+}
+
+function setRacerTouchSteer(value) {
+  if (state.racer) {
+    state.racer.touchX = value;
+  }
+}
+
+function handleRacerKeyDown(event) {
+  if (!state.racer || racerView.hidden) {
+    return;
+  }
+
+  if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') {
+    state.racer.keyX = -1;
+    event.preventDefault();
+  } else if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') {
+    state.racer.keyX = 1;
+    event.preventDefault();
+  }
+}
+
+function handleRacerKeyUp(event) {
+  if (!state.racer) {
+    return;
+  }
+
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key.toLowerCase() === 'a' || event.key.toLowerCase() === 'd') {
+    state.racer.keyX = 0;
+  }
+}
+
+function initMotionRacerScene() {
+  if (state.racer.scene) {
+    resizeMotionRacerRenderer();
+    applyRacerTheme();
+    return;
+  }
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 360);
+  camera.position.set(0, 4.3, 7.4);
+  camera.lookAt(0, 0.35, -5.5);
+
+  const renderer = new THREE.WebGLRenderer({ canvas: racerCanvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const ambient = new THREE.HemisphereLight('#fff7d6', '#26354f', 1.7);
+  scene.add(ambient);
+  const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+  sun.position.set(3, 7, 4);
+  scene.add(sun);
+
+  const roadMaterial = new THREE.MeshStandardMaterial({ color: '#4f7f58', roughness: 0.82 });
+  const railMaterial = new THREE.MeshStandardMaterial({ color: '#f4c542', roughness: 0.45 });
+  const kartMaterial = new THREE.MeshStandardMaterial({ color: '#e4567a', roughness: 0.4 });
+  const markerMaterial = new THREE.MeshStandardMaterial({ color: '#fffdf9', roughness: 0.65 });
+  const obstacleMaterial = new THREE.MeshStandardMaterial({ color: '#c95d45', roughness: 0.55 });
+
+  const road = new THREE.Mesh(
+    new THREE.BoxGeometry(RACE_WIDTH + 0.9, 0.12, RACE_TRACK_LENGTH + 60),
+    roadMaterial,
+  );
+  road.position.set(0, -0.08, -RACE_TRACK_LENGTH / 2 + 2);
+  scene.add(road);
+
+  [-1, 1].forEach((side) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, RACE_TRACK_LENGTH + 60), railMaterial);
+    rail.position.set(side * (RACE_WIDTH / 2 + 0.58), 0.08, -RACE_TRACK_LENGTH / 2 + 2);
+    scene.add(rail);
+  });
+
+  const laneMarkers = new THREE.Group();
+  for (let index = 0; index < 36; index += 1) {
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.035, 2.4), markerMaterial);
+    marker.position.set(0, 0.02, 2 - index * 8);
+    laneMarkers.add(marker);
+  }
+  scene.add(laneMarkers);
+
+  const kart = createRacerKart(kartMaterial);
+  kart.position.set(0, 0.35, 2);
+  scene.add(kart);
+
+  const obstacleGroup = new THREE.Group();
+  const obstacleMeshes = Array.from({ length: 22 }, () => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.86, 18), obstacleMaterial);
+    cone.visible = false;
+    obstacleGroup.add(cone);
+    return cone;
+  });
+  scene.add(obstacleGroup);
+
+  const finishGate = new THREE.Group();
+  const gateMaterial = new THREE.MeshStandardMaterial({ color: '#fffdf9', roughness: 0.4 });
+  [-1, 1].forEach((side) => {
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.4, 0.14), gateMaterial);
+    pole.position.set(side * 2.4, 1.05, -RACE_TRACK_LENGTH + 2);
+    finishGate.add(pole);
+  });
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.28, 0.16), gateMaterial);
+  banner.position.set(0, 2.22, -RACE_TRACK_LENGTH + 2);
+  finishGate.add(banner);
+  scene.add(finishGate);
+
+  state.racer.scene = {
+    scene,
+    camera,
+    renderer,
+    roadMaterial,
+    railMaterial,
+    kartMaterial,
+    obstacleMaterial,
+    laneMarkers,
+    kart,
+    obstacleGroup,
+    obstacleMeshes,
+    finishGate,
+  };
+  window.addEventListener('resize', resizeMotionRacerRenderer);
+  resizeMotionRacerRenderer();
+  applyRacerTheme();
+}
+
+function createRacerKart(material) {
+  const kart = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.34, 1.1), material);
+  body.position.y = 0.08;
+  kart.add(body);
+
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(0.52, 0.28, 0.48),
+    new THREE.MeshStandardMaterial({ color: '#fff6c7', roughness: 0.35 }),
+  );
+  cabin.position.set(0, 0.38, -0.08);
+  kart.add(cabin);
+
+  [-0.42, 0.42].forEach((x) => {
+    [-0.36, 0.36].forEach((z) => {
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.13, 0.12, 16),
+        new THREE.MeshStandardMaterial({ color: '#17202c', roughness: 0.5 }),
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(x, -0.12, z);
+      kart.add(wheel);
+    });
+  });
+
+  return kart;
+}
+
+function resizeMotionRacerRenderer() {
+  const sceneState = state.racer?.scene;
+  if (!sceneState) {
+    return;
+  }
+
+  const bounds = racerCanvas.parentElement.getBoundingClientRect();
+  const width = Math.max(320, Math.floor(bounds.width));
+  const height = Math.max(360, Math.floor(bounds.height));
+  sceneState.camera.aspect = width / height;
+  sceneState.camera.updateProjectionMatrix();
+  sceneState.renderer.setSize(width, height, false);
+}
+
+function applyRacerTheme() {
+  const sceneState = state.racer?.scene;
+  const theme = state.racer?.theme;
+  if (!sceneState || !theme) {
+    return;
+  }
+
+  sceneState.scene.background = new THREE.Color(theme.sky);
+  sceneState.scene.fog = new THREE.Fog(theme.sky, 40, 175);
+  sceneState.roadMaterial.color.set(theme.road);
+  sceneState.railMaterial.color.set(theme.rail);
+  sceneState.kartMaterial.color.set(theme.kart);
+  sceneState.obstacleMaterial.color.set(theme.rail);
+}
+
+function animateMotionRacer(frameAt) {
+  const racer = state.racer;
+  if (!racer?.scene) {
+    return;
+  }
+
+  const delta = Math.min(0.05, Math.max(0.001, (frameAt - racer.lastFrameAt) / 1000));
+  racer.lastFrameAt = frameAt;
+
+  if (racer.running) {
+    const steer = Math.abs(racer.touchX) > 0 ? racer.touchX : Math.abs(racer.keyX) > 0 ? racer.keyX : racer.tiltX;
+    racer.kartX = clamp(racer.kartX + steer * delta * 4.4, -RACE_WIDTH / 2, RACE_WIDTH / 2);
+    const speed = performance.now() < racer.penaltyUntil ? RACE_SPEED * 0.48 : RACE_SPEED;
+    racer.distance = Math.min(RACE_TRACK_LENGTH, racer.distance + speed * delta);
+    checkRacerCollisions();
+    if (racer.distance >= RACE_TRACK_LENGTH) {
+      racer.running = false;
+      racer.finished = true;
+      racerStatus.textContent = 'Finish! Great driving.';
+    }
+  }
+
+  updateMotionRacerScene();
+  racer.animationId = window.requestAnimationFrame(animateMotionRacer);
+}
+
+function updateMotionRacerScene() {
+  const racer = state.racer;
+  const sceneState = racer?.scene;
+  if (!racer || !sceneState) {
+    return;
+  }
+
+  const percent = Math.min(100, Math.round((racer.distance / RACE_TRACK_LENGTH) * 100));
+  racerCounter.textContent = `${percent}%`;
+  sceneState.kart.position.x = racer.kartX;
+  sceneState.kart.rotation.z = -racer.kartX * 0.08;
+  sceneState.kart.rotation.y = -getRacerSteer() * 0.22;
+  sceneState.laneMarkers.children.forEach((marker, index) => {
+    const markerDistance = index * 8;
+    marker.position.z = 2 - ((markerDistance - (racer.distance % 8) + RACE_TRACK_LENGTH) % RACE_TRACK_LENGTH);
+  });
+  sceneState.finishGate.position.z = racer.distance;
+
+  sceneState.obstacleMeshes.forEach((mesh) => {
+    mesh.visible = false;
+  });
+  racer.obstacles.forEach((obstacle, index) => {
+    const relativeZ = 2 - (obstacle.distance - racer.distance);
+    if (relativeZ > 8 || relativeZ < -80) {
+      return;
+    }
+
+    const cone = sceneState.obstacleMeshes[index];
+    cone.position.set(obstacle.x, 0.36, relativeZ);
+    cone.rotation.y = obstacle.spin;
+    cone.visible = true;
+  });
+
+  sceneState.renderer.render(sceneState.scene, sceneState.camera);
+}
+
+function checkRacerCollisions() {
+  const racer = state.racer;
+  const now = performance.now();
+  if (!racer || now < racer.penaltyUntil) {
+    return;
+  }
+
+  const hit = racer.obstacles.find((obstacle) => !obstacle.hit
+    && Math.abs(obstacle.distance - racer.distance) < 0.92
+    && Math.abs(obstacle.x - racer.kartX) < 0.62);
+
+  if (hit) {
+    hit.hit = true;
+    racer.penaltyUntil = now + 1200;
+    racerStatus.textContent = `Bumped a ${racer.theme.obstacle.toLowerCase()} marker. Keep going!`;
+  } else if (racer.running && Math.round(racer.distance) % 40 < 2) {
+    racerStatus.textContent = `${racer.theme.name}: ${Math.round((RACE_TRACK_LENGTH - racer.distance) / RACE_SPEED)} seconds to the finish.`;
+  }
+}
+
+function stopMotionRacer() {
+  if (state.racer) {
+    state.racer.running = false;
+    state.racer.touchX = 0;
+    state.racer.keyX = 0;
+  }
+}
+
+function getRacerSteer() {
+  const racer = state.racer;
+  if (!racer) {
+    return 0;
+  }
+
+  return Math.abs(racer.touchX) > 0 ? racer.touchX : Math.abs(racer.keyX) > 0 ? racer.keyX : racer.tiltX;
+}
+
+function createRacerObstacles(themeId) {
+  const seed = [...themeId].reduce((total, character) => total + character.charCodeAt(0), 0);
+  let value = seed || 7;
+  const random = () => {
+    value = (value * 16807) % 2147483647;
+    return (value - 1) / 2147483646;
+  };
+
+  return Array.from({ length: 22 }, (_, index) => {
+    const lane = Math.floor(random() * 5) - 2;
+    return {
+      distance: 18 + index * 9.4 + random() * 3,
+      x: lane * 1.05,
+      spin: random() * Math.PI,
+      hit: false,
+    };
+  });
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
 async function showConstellationStories() {
   stopQuestionTimer();
   state.constellation = {
@@ -1000,6 +1479,7 @@ async function showConstellationStories() {
   adventurePlayView.hidden = true;
   potionLabView.hidden = true;
   constellationView.hidden = false;
+  racerView.hidden = true;
   gameError.hidden = true;
   constellationTitle.textContent = 'Waiting for stars';
   constellationStory.textContent = 'Loading the night sky...';

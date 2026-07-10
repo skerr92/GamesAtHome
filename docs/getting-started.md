@@ -132,6 +132,13 @@ Constellation Stories uses the configured model as a sky storyteller:
 - The backend validates the selected star ids and positions, then asks the model for a short pretend constellation title, story, and message.
 - The star map is rendered locally; only the selected shape and theme are sent to the model.
 
+Tilt Rally is a motion-friendly Three.js racing game:
+
+- Players choose from kid-friendly race tracks.
+- On iPad, players can tap Enable tilt and steer by leaning the device.
+- Laptops and non-motion browsers can steer with arrow keys, A/D, or the on-screen left and right buttons.
+- The track, kart, obstacles, and finish gate render locally so steering stays responsive.
+
 ## Reset Local Accounts
 
 Stop the server, then remove `data/accounts.local.json`. The next registered account will become the admin again.

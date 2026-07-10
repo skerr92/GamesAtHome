@@ -77,6 +77,12 @@
           <p>Connect stars into a shape and turn the night sky into a short family story.</p>
           <button class="primary-action" id="start-constellation-button" type="button">Start game</button>
         </div>
+        <div class="game-card">
+          <p class="eyebrow">Sixth game</p>
+          <h3>Tilt Rally</h3>
+          <p>Steer a tiny 3D racer with iPad motion, keyboard arrows, or touch controls.</p>
+          <button class="primary-action" id="start-racer-button" type="button">Start game</button>
+        </div>
         <button class="secondary-action" id="logout-button" type="button">Log out</button>
       </section>
 
@@ -240,6 +246,37 @@
                 <button class="secondary-action" id="constellation-home-button" type="button">Home</button>
                 <button class="secondary-action" id="constellation-clear-button" type="button">Clear stars</button>
                 <button class="primary-action" id="constellation-story-button" type="button" disabled>Tell story</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="racer-view" id="racer-view" hidden>
+          <div class="question-header">
+            <div>
+              <p class="eyebrow">Tilt Rally</p>
+              <h2>Dodge the track markers</h2>
+            </div>
+            <p class="counter" id="racer-counter">0%</p>
+          </div>
+          <div class="racer-stage">
+            <canvas id="racer-canvas" aria-label="Motion controlled 3D racing game"></canvas>
+            <div class="racer-hud">
+              <p id="racer-status" aria-live="polite">Choose a track.</p>
+            </div>
+            <div class="racer-touch-controls" aria-label="Touch steering controls">
+              <button class="racer-steer" id="racer-left-button" type="button" aria-label="Steer left">Left</button>
+              <button class="racer-steer" id="racer-right-button" type="button" aria-label="Steer right">Right</button>
+            </div>
+          </div>
+          <div class="racer-controls">
+            <div class="topic-grid racer-theme-grid" id="racer-theme-grid"></div>
+            <div class="racer-control-panel">
+              <p class="reveal-copy" id="racer-instructions">Pick a track, then race to the finish. On iPad, tap Enable tilt to steer by leaning.</p>
+              <div class="game-actions racer-actions">
+                <button class="secondary-action" id="racer-home-button" type="button">Home</button>
+                <button class="secondary-action" id="racer-tilt-button" type="button">Enable tilt</button>
+                <button class="primary-action" id="racer-reset-button" type="button">Race again</button>
               </div>
             </div>
           </div>

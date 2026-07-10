@@ -48,3 +48,5 @@ Text Adventure lets players choose a kid-friendly theme, name an adventurer, pic
 Potion Lab uses Three.js for an animated cauldron and frog companion. Players choose or randomize 2 or 3 whimsical ingredients, then the model invents a short kid-friendly potion name, pretend effect, and reveal. After mixing, players can test the potion and watch the frog react.
 
 Constellation Stories uses Three.js for an interactive night sky. Players connect 3 to 7 stars, choose a broad kid-friendly theme, and the model turns the shape into a short constellation story.
+
+Tilt Rally uses Three.js for a lightweight 3D racing track. Players steer with iPad tilt after permission, keyboard arrows, or touch controls.

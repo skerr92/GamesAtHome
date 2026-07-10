@@ -20,6 +20,7 @@ import {
   publicAdventureState,
   startTextAdventure,
 } from './textAdventureGame.js';
+import { MOTION_RACER_THEMES } from './motionRacerGame.js';
 import { mixPotion, POTION_INGREDIENTS } from './potionLabGame.js';
 import { generateQuestions, generateTopics } from './wrongAnswersGame.js';
 
@@ -225,6 +226,12 @@ async function routeApi(req, res, url) {
     const payload = await readJsonBody(req);
     const potion = await mixPotion(llmClient, { ingredients: payload.ingredients });
     sendJson(res, 200, { potion });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/games/motion-racer/themes') {
+    await requireUser(req);
+    sendJson(res, 200, { themes: MOTION_RACER_THEMES });
     return;
   }
 
